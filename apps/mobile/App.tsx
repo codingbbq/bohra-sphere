@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   SafeAreaView,
   ScrollView,
@@ -8,58 +8,63 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import { SalatName } from '@bohra-sphere/shared-types';
 import {
-  calculateFatemiTimings,
-  getTodayIsoDate,
-  gregorianToJdn,
-  gregorianToMisri,
-  jdnToGregorian,
-  jdnToMisri,
-  parseIsoDate,
-  SalatName,
-  SYSTEM_MIQAATS,
-} from '@bohra-sphere/shared-types';
+  STARTER_TASBEEH_PRESETS,
+  TasbeehCounterModal,
+  TasbeehPreset,
+} from './src/components/home/TasbeehCounterModal';
 import { CalendarScreen } from './src/screens/CalendarScreen';
+import { HabitTodoItem, HomeScreen } from './src/screens/HomeScreen';
 
-type AppTab = 'calendar' | 'home' | 'tasbeeh';
+type AppTab = 'home' | 'calendar' | 'tasbeeh' | 'ziyarat' | 'account';
+
+const INITIAL_TODOS: HabitTodoItem[] = [
+  {
+    id: 'todo-1',
+    title: 'Pray all 5 Faraz Namaaz',
+    subtitle: '3 of 5 logged today',
+    done: false,
+  },
+  {
+    id: 'todo-2',
+    title: 'Read Quran',
+    subtitle: 'Surah Yasin · 10 mins',
+    done: true,
+  },
+  {
+    id: 'todo-3',
+    title: 'Recite Morning Dua',
+    subtitle: 'Fajr adhkar completed',
+    done: true,
+  },
+  {
+    id: 'todo-4',
+    title: 'Exercise',
+    subtitle: '30 mins walk / workout',
+    done: false,
+  },
+];
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<AppTab>('calendar');
-  const [tasbeehCount, setTasbeehCount] = useState(0);
+  const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [noorPoints, setNoorPoints] = useState(240);
+  const [streakDays] = useState(14);
+
+  // Starter Tasbeeh state (starts at 340 of 500 goal matching wireframe screenshot!)
+  const [activeTasbeeh, setActiveTasbeeh] = useState<TasbeehPreset>(
+    STARTER_TASBEEH_PRESETS[0],
+  );
+  const [tasbeehCount, setTasbeehCount] = useState(340);
+  const [showTasbeehWindow, setShowTasbeehWindow] = useState(false);
+
+  // Habits / To-Do state
+  const [todos, setTodos] = useState<HabitTodoItem[]>(INITIAL_TODOS);
+
+  // Prayer logs shared with Calendar screen
   const [completedSalatsByDate, setCompletedSalatsByDate] = useState<
     Record<string, Record<string, boolean>>
   >({});
-
-  const targetCount = 100;
-  const todayIso = useMemo(() => getTodayIsoDate(), []);
-  const todayMisri = useMemo(() => gregorianToMisri(todayIso), [todayIso]);
-  const todaySalat = useMemo(
-    () => calculateFatemiTimings(19.076, 72.8777, todayIso, 5.5),
-    [todayIso],
-  );
-
-  const nearestMiqaat = useMemo(() => {
-    const p = parseIsoDate(todayIso);
-    const startJdn = gregorianToJdn(p.year, p.month, p.day);
-    for (let offset = 0; offset < 60; offset++) {
-      const m = jdnToMisri(startJdn + offset);
-      const g = jdnToGregorian(startJdn + offset);
-      const found = SYSTEM_MIQAATS.find(
-        (mq) => mq.hijriMonth === m.month && mq.hijriDay === m.day,
-      );
-      if (found) {
-        return {
-          title: found.title,
-          hijri: `${m.day} ${m.monthName} ${m.year}H`,
-          greg: `${g.day} ${g.monthShortName} ${g.year}`,
-          inDays: offset,
-        };
-      }
-    }
-    return null;
-  }, [todayIso]);
 
   const handleToggleSalat = (isoDate: string, salat: SalatName) => {
     setCompletedSalatsByDate((prev) => {
@@ -78,185 +83,216 @@ export default function App() {
     });
   };
 
-  const handleTasbeehTap = () => {
-    try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch {}
+  const handleToggleTodo = (id: string) => {
+    setTodos((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const nextDone = !item.done;
+        if (nextDone) {
+          setNoorPoints((np) => np + 5);
+        }
+        return { ...item, done: nextDone };
+      }),
+    );
+  };
+
+  const handleAddTodo = (title: string) => {
+    setTodos((prev) => [
+      ...prev,
+      {
+        id: `todo-${Date.now()}`,
+        title,
+        subtitle: 'Added today',
+        done: false,
+      },
+    ]);
+  };
+
+  const handleTapTasbeeh = () => {
     setTasbeehCount((prev) => {
       const next = prev + 1;
-      if (next === targetCount) {
+      if (next === activeTasbeeh.goal) {
         setNoorPoints((np) => np + 25);
       }
-      return next > targetCount ? 1 : next;
+      return next;
     });
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#1b4d3e" />
+      <StatusBar barStyle="dark-content" backgroundColor="#f6f7f6" />
 
-      {/* Top Branded Header */}
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.headerSubtitle}>
-            {todayMisri.arabicDay} · {todayMisri.day}{' '}
-            {todayMisri.monthName.toUpperCase()} {todayMisri.year}H
-          </Text>
-          <Text style={styles.headerTitle}>Bohra Sphere</Text>
-        </View>
-        <View style={styles.noorPointsPill}>
-          <Text style={styles.noorPointsText}>✨ {noorPoints} NP</Text>
-        </View>
+      {/* Main Tab Views */}
+      <View style={styles.body}>
+        {activeTab === 'home' && (
+          <HomeScreen
+            noorPoints={noorPoints}
+            tasbeehCount={tasbeehCount}
+            activeTasbeeh={activeTasbeeh}
+            streakDays={streakDays}
+            todos={todos}
+            onToggleTodo={handleToggleTodo}
+            onAddTodo={handleAddTodo}
+            onOpenTasbeehWindow={() => setShowTasbeehWindow(true)}
+            onOpenCalendarTab={() => setActiveTab('calendar')}
+          />
+        )}
+
+        {activeTab === 'calendar' && (
+          <CalendarScreen
+            completedSalatsByDate={completedSalatsByDate}
+            onToggleSalat={handleToggleSalat}
+          />
+        )}
+
+        {activeTab === 'tasbeeh' && (
+          <ScrollView contentContainerStyle={styles.placeholderScroll}>
+            <Text style={styles.pageTitle}>Tasbeeh Library</Text>
+            <Text style={styles.pageSub}>
+              Pick a tasbeeh below or open the distraction-free counter window.
+            </Text>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => setShowTasbeehWindow(true)}
+              style={styles.launchCounterHero}
+            >
+              <View>
+                <Text style={styles.launchHeroTag}>ACTIVE TASBEEH</Text>
+                <Text style={styles.launchHeroTitle}>{activeTasbeeh.title}</Text>
+                <Text style={styles.launchHeroProgress}>
+                  {tasbeehCount} / {activeTasbeeh.goal} counts · 🔥 {streakDays}-day streak
+                </Text>
+              </View>
+              <View style={styles.openPill}>
+                <Text style={styles.openPillText}>OPEN ›</Text>
+              </View>
+            </TouchableOpacity>
+
+            {STARTER_TASBEEH_PRESETS.map((preset) => {
+              const selected = preset.id === activeTasbeeh.id;
+              return (
+                <TouchableOpacity
+                  key={preset.id}
+                  onPress={() => {
+                    setActiveTasbeeh(preset);
+                    setTasbeehCount(0);
+                    setShowTasbeehWindow(true);
+                  }}
+                  style={[styles.presetCard, selected && styles.presetCardSelected]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.presetTitle}>{preset.title}</Text>
+                    <Text style={styles.presetSub}>{preset.subtitle}</Text>
+                    <Text style={styles.presetMeta}>
+                      {preset.occasion} · Goal: {preset.goal}×
+                    </Text>
+                  </View>
+                  {selected && (
+                    <View style={styles.currentChip}>
+                      <Text style={styles.currentChipText}>Current</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
+
+        {activeTab === 'ziyarat' && (
+          <ScrollView contentContainerStyle={styles.placeholderScroll}>
+            <Text style={styles.pageTitle}>Safar Passport & Ziyarat</Text>
+            <Text style={styles.pageSub}>
+              Starter preview · Upcoming Urus, worldwide Mazar locations & check-in stamps.
+            </Text>
+
+            <View style={styles.starterCard}>
+              <Text style={styles.starterBadge}>SAFAR PASSPORT</Text>
+              <Text style={styles.starterBigStat}>6 of 42 Ziyarats Visited</Text>
+              <Text style={styles.starterDesc}>
+                Raudat Tahera (Mumbai) · Saifee Masjid · Ahmedabad Mazar-e-Qutbi · Surat
+              </Text>
+            </View>
+
+            <View style={styles.starterCard}>
+              <Text style={styles.starterBadge}>NEXT UPCOMING URUS</Text>
+              <Text style={styles.starterBigStat}>
+                Urus Syedna Qutubkhan Qutbuddin Shaheed RA
+              </Text>
+              <Text style={styles.starterDesc}>
+                27 Jumada al-Ukhra 1448H · Ahmedabad, India
+              </Text>
+            </View>
+          </ScrollView>
+        )}
+
+        {activeTab === 'account' && (
+          <ScrollView contentContainerStyle={styles.placeholderScroll}>
+            <Text style={styles.pageTitle}>My Account</Text>
+            <Text style={styles.pageSub}>
+              Profile, Noor Points,Moulas Deedar Journal & Family Sub-profiles.
+            </Text>
+
+            <View style={styles.starterCard}>
+              <Text style={styles.starterBigStat}>Idrish Bhai</Text>
+              <Text style={styles.starterDesc}>
+                Saifee Mahal Jamaat · Mumbai · ✨ {noorPoints} Noor Points · 🔥{' '}
+                {streakDays}-day streak
+              </Text>
+            </View>
+
+            <View style={styles.starterCard}>
+              <Text style={styles.starterBadge}>MOULA DEEDAR JOURNAL</Text>
+              <Text style={styles.starterBigStat}>12 Blessed Deedars Logged</Text>
+              <Text style={styles.starterDesc}>
+                Private timeline with voice & text memories (Module coming next)
+              </Text>
+            </View>
+          </ScrollView>
+        )}
       </View>
 
-      {/* Active Screen */}
-      {activeTab === 'calendar' ? (
-        <CalendarScreen
-          completedSalatsByDate={completedSalatsByDate}
-          onToggleSalat={handleToggleSalat}
-        />
-      ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          {activeTab === 'home' ? (
-            <View>
-              {/* Next Prayer Hero Card */}
-              <View style={styles.heroCard}>
-                <View style={styles.badgeRow}>
-                  <View style={styles.activeBadge}>
-                    <Text style={styles.activeBadgeText}>NEXT PRAYER</Text>
-                  </View>
-                  <Text style={styles.streakText}>🔥 7 Day Streak</Text>
-                </View>
-                <Text style={styles.prayerName}>{todaySalat.nextSalat.label}</Text>
-                <Text style={styles.prayerTime}>{todaySalat.nextSalat.time12h}</Text>
-                <Text style={styles.countdown}>
-                  in {todaySalat.nextSalat.countdownMinutes} minutes · Mumbai
-                </Text>
-              </View>
+      {/* Dedicated Tasbeeh Counter Window (opens over any screen) */}
+      <TasbeehCounterModal
+        visible={showTasbeehWindow}
+        onClose={() => setShowTasbeehWindow(false)}
+        activeTasbeeh={activeTasbeeh}
+        onSelectTasbeeh={(preset) => {
+          setActiveTasbeeh(preset);
+          setTasbeehCount(0);
+        }}
+        currentCount={tasbeehCount}
+        onTapCount={handleTapTasbeeh}
+        onResetCount={() => setTasbeehCount(0)}
+        streakDays={streakDays}
+      />
 
-              {/* Today's Prayers Timeline */}
-              <Text style={styles.sectionTitle}>Today's Salat (Fatemi)</Text>
-              <View style={styles.timingsList}>
-                {todaySalat.slots.map((p) => {
-                  const done = !!(completedSalatsByDate[todayIso] || {})[p.name];
-                  return (
-                    <TouchableOpacity
-                      key={p.name}
-                      onPress={() => handleToggleSalat(todayIso, p.name)}
-                      style={[styles.prayerRow, p.isCurrent && styles.prayerRowActive]}
-                    >
-                      <View style={styles.prayerRowLeft}>
-                        <Text style={styles.checkIcon}>{done ? '✓' : '○'}</Text>
-                        <Text
-                          style={[styles.prayerRowName, p.isCurrent && styles.boldText]}
-                        >
-                          {p.label}
-                        </Text>
-                      </View>
-                      <Text
-                        style={[styles.prayerRowTime, p.isCurrent && styles.boldText]}
-                      >
-                        {p.time12h}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              {/* Upcoming Bohra Miqaat Card */}
-              {nearestMiqaat && (
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={() => setActiveTab('calendar')}
-                  style={styles.miqaatCard}
-                >
-                  <Text style={styles.miqaatTag}>
-                    UPCOMING MIQAAT{' '}
-                    {nearestMiqaat.inDays === 0
-                      ? '(TODAY)'
-                      : `· IN ${nearestMiqaat.inDays} DAYS`}
-                  </Text>
-                  <Text style={styles.miqaatTitle}>{nearestMiqaat.title}</Text>
-                  <Text style={styles.miqaatDate}>
-                    {nearestMiqaat.hijri} ({nearestMiqaat.greg})
-                  </Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          ) : (
-            <View style={styles.tasbeehContainer}>
-              <View style={styles.tasbeehCard}>
-                <Text style={styles.tasbeehTag}>TASBEEH OF THE DAY</Text>
-                <Text style={styles.arabicText}>
-                  اللّهُمّ صَلّ عَلَى مُحَمّدٍ وَآلِ مُحَمّدٍ
-                </Text>
-                <Text style={styles.transliteration}>
-                  Allahumma salle ala Muhammadin wa Aale Muhammad
-                </Text>
-                <Text style={styles.meaning}>
-                  O Allah, bless Muhammad and the Family of Muhammad
-                </Text>
-              </View>
-
-              <View style={styles.counterCircle}>
-                <Text style={styles.counterNumber}>{tasbeehCount}</Text>
-                <Text style={styles.counterTarget}>/ {targetCount}</Text>
-              </View>
-
-              <TouchableOpacity
-                activeOpacity={0.85}
-                style={styles.chunkyButton}
-                onPress={handleTasbeehTap}
-              >
-                <Text style={styles.chunkyButtonText}>TAP TO COUNT</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.resetButton}
-                onPress={() => setTasbeehCount(0)}
-              >
-                <Text style={styles.resetButtonText}>Reset Counter</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </ScrollView>
-      )}
-
-      {/* Bottom Navigation */}
+      {/* 5-Item Bottom Navigation Menu */}
       <View style={styles.bottomNav}>
-        <TouchableOpacity
-          style={[styles.navItem, activeTab === 'calendar' && styles.navItemActive]}
-          onPress={() => setActiveTab('calendar')}
-        >
-          <Text style={styles.navIcon}>📅</Text>
-          <Text
-            style={[styles.navLabel, activeTab === 'calendar' && styles.navLabelActive]}
-          >
-            Calendar
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.navItem, activeTab === 'home' && styles.navItemActive]}
-          onPress={() => setActiveTab('home')}
-        >
-          <Text style={styles.navIcon}>🕌</Text>
-          <Text style={[styles.navLabel, activeTab === 'home' && styles.navLabelActive]}>
-            Namaz
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.navItem, activeTab === 'tasbeeh' && styles.navItemActive]}
-          onPress={() => setActiveTab('tasbeeh')}
-        >
-          <Text style={styles.navIcon}>📿</Text>
-          <Text
-            style={[styles.navLabel, activeTab === 'tasbeeh' && styles.navLabelActive]}
-          >
-            Tasbeeh
-          </Text>
-        </TouchableOpacity>
+        {(
+          [
+            { key: 'home', icon: '🏠', label: 'Home' },
+            { key: 'calendar', icon: '📅', label: 'Calendar' },
+            { key: 'tasbeeh', icon: '📿', label: 'Tasbeeh' },
+            { key: 'ziyarat', icon: '🕋', label: 'Ziyarat' },
+            { key: 'account', icon: '👤', label: 'Account' },
+          ] as const
+        ).map((tab) => {
+          const isActive = activeTab === tab.key;
+          return (
+            <TouchableOpacity
+              key={tab.key}
+              activeOpacity={0.75}
+              style={[styles.navItem, isActive && styles.navItemActive]}
+              onPress={() => setActiveTab(tab.key)}
+            >
+              <Text style={styles.navIcon}>{tab.icon}</Text>
+              <Text style={[styles.navLabel, isActive && styles.navLabelActive]}>
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
     </SafeAreaView>
   );
@@ -267,261 +303,140 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f6f7f6',
   },
-  header: {
+  body: {
+    flex: 1,
+  },
+  placeholderScroll: {
+    padding: 18,
+    paddingBottom: 96,
+  },
+  pageTitle: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: '#1b4d3e',
+  },
+  pageSub: {
+    fontSize: 13,
+    color: '#6b7280',
+    marginTop: 4,
+    marginBottom: 16,
+    lineHeight: 19,
+  },
+  launchCounterHero: {
     backgroundColor: '#1b4d3e',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
+    borderRadius: 20,
+    padding: 18,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 16,
   },
-  headerSubtitle: {
-    color: '#d8f3dc',
-    fontSize: 10.5,
+  launchHeroTag: {
+    fontSize: 10,
     fontWeight: '800',
+    color: '#95d5b2',
     letterSpacing: 0.7,
   },
-  headerTitle: {
+  launchHeroTitle: {
+    fontSize: 19,
+    fontWeight: '900',
     color: '#ffffff',
-    fontSize: 21,
+    marginTop: 3,
+  },
+  launchHeroProgress: {
+    fontSize: 12.5,
+    color: '#d8f3dc',
+    marginTop: 4,
+    fontWeight: '600',
+  },
+  openPill: {
+    backgroundColor: '#f4a261',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  openPillText: {
+    color: '#1b4d3e',
+    fontSize: 12,
     fontWeight: '900',
   },
-  noorPointsPill: {
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  noorPointsText: {
-    color: '#f4a261',
-    fontWeight: '800',
-    fontSize: 13,
-  },
-  content: {
-    padding: 18,
-    paddingBottom: 90,
-  },
-  heroCard: {
-    backgroundColor: '#1b4d3e',
-    borderRadius: 20,
-    padding: 22,
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  presetCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 2,
+    borderColor: '#e5e7eb',
     marginBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  activeBadge: {
-    backgroundColor: '#2d6a4f',
+  presetCardSelected: {
+    borderColor: '#1b4d3e',
+  },
+  presetTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#111827',
+  },
+  presetSub: {
+    fontSize: 12,
+    color: '#6b7280',
+    marginTop: 3,
+  },
+  presetMeta: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#2d6a4f',
+    marginTop: 5,
+  },
+  currentChip: {
+    backgroundColor: '#d8f3dc',
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 999,
   },
-  activeBadgeText: {
-    color: '#d8f3dc',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  streakText: {
-    color: '#f4a261',
-    fontWeight: '700',
-    fontSize: 12,
-  },
-  prayerName: {
-    color: '#ffffff',
-    fontSize: 32,
-    fontWeight: '800',
-  },
-  prayerTime: {
-    color: '#f4a261',
-    fontSize: 24,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-  countdown: {
-    color: '#d8f3dc',
-    fontSize: 13,
-    marginTop: 6,
-  },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#1b4d3e',
-    marginBottom: 12,
-  },
-  timingsList: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 10,
-    marginBottom: 20,
-    borderWidth: 2,
-    borderColor: '#e5e7eb',
-  },
-  prayerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-  },
-  prayerRowActive: {
-    backgroundColor: '#d8f3dc',
-  },
-  prayerRowLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  checkIcon: {
-    fontSize: 16,
-    color: '#2d6a4f',
-    fontWeight: '700',
-  },
-  prayerRowName: {
-    fontSize: 15,
-    color: '#374151',
-  },
-  prayerRowTime: {
-    fontSize: 15,
-    color: '#6b7280',
-  },
-  boldText: {
-    fontWeight: '800',
-    color: '#1b4d3e',
-  },
-  miqaatCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 18,
-    borderLeftWidth: 4,
-    borderLeftColor: '#f4a261',
-    borderWidth: 2,
-    borderColor: '#e5e7eb',
-  },
-  miqaatTag: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#d97706',
-    letterSpacing: 0.5,
-  },
-  miqaatTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#1b4d3e',
-    marginTop: 4,
-  },
-  miqaatDate: {
-    fontSize: 13,
-    color: '#6b7280',
-    marginTop: 2,
-  },
-  tasbeehContainer: {
-    alignItems: 'center',
-  },
-  tasbeehCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 20,
-    padding: 20,
-    width: '100%',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#e5e7eb',
-    marginBottom: 24,
-  },
-  tasbeehTag: {
+  currentChipText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#2d6a4f',
-    letterSpacing: 1,
-    marginBottom: 10,
-  },
-  arabicText: {
-    fontSize: 22,
-    fontWeight: 'bold',
     color: '#1b4d3e',
-    textAlign: 'center',
-    marginBottom: 8,
   },
-  transliteration: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#4b5563',
-    textAlign: 'center',
+  starterCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 18,
+    padding: 18,
+    borderWidth: 2,
+    borderColor: '#e5e7eb',
+    marginBottom: 12,
+  },
+  starterBadge: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    color: '#d97706',
+    letterSpacing: 0.6,
     marginBottom: 4,
   },
-  meaning: {
-    fontSize: 12,
-    color: '#9ca3af',
-    textAlign: 'center',
-  },
-  counterCircle: {
-    width: 170,
-    height: 170,
-    borderRadius: 85,
-    borderWidth: 8,
-    borderColor: '#2d6a4f',
-    backgroundColor: '#ffffff',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 3,
-  },
-  counterNumber: {
-    fontSize: 48,
-    fontWeight: '900',
-    color: '#1b4d3e',
-  },
-  counterTarget: {
-    fontSize: 14,
-    color: '#9ca3af',
-    fontWeight: '600',
-  },
-  chunkyButton: {
-    backgroundColor: '#2d6a4f',
-    width: '100%',
-    paddingVertical: 18,
-    borderRadius: 16,
-    alignItems: 'center',
-    borderBottomWidth: 5,
-    borderBottomColor: '#1b4d3e',
-    marginTop: 10,
-  },
-  chunkyButtonText: {
-    color: '#ffffff',
+  starterBigStat: {
     fontSize: 17,
-    fontWeight: '800',
-    letterSpacing: 1,
+    fontWeight: '900',
+    color: '#111827',
   },
-  resetButton: {
-    marginTop: 16,
-    padding: 8,
-  },
-  resetButtonText: {
-    color: '#9ca3af',
+  starterDesc: {
     fontSize: 13,
-    fontWeight: '600',
+    color: '#6b7280',
+    marginTop: 5,
+    lineHeight: 19,
   },
   bottomNav: {
     flexDirection: 'row',
     backgroundColor: '#ffffff',
-    borderTopWidth: 1,
+    borderTopWidth: 1.5,
     borderTopColor: '#e5e7eb',
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    height: 64,
+    height: 68,
+    paddingBottom: 4,
   },
   navItem: {
     flex: 1,
@@ -536,13 +451,13 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
   navLabel: {
-    fontSize: 11,
+    fontSize: 10.5,
     color: '#9ca3af',
-    fontWeight: '600',
+    fontWeight: '700',
     marginTop: 2,
   },
   navLabelActive: {
     color: '#1b4d3e',
-    fontWeight: '800',
+    fontWeight: '900',
   },
 });
