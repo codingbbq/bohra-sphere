@@ -1,0 +1,161 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  GUEST
+  REGISTERED
+  COMMUNITY_VERIFIED
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum SalatType {
+  FAJR
+  SUNRISE
+  ZOHR
+  ASR
+  MAGHRIB
+  ISHA
+  NISF_AL_LAYL
+}
+
+enum TasbeehOccasion {
+  DAILY
+  MUHARRAM
+  RAMADAN
+  FRIDAY
+  GENERAL
+}
+
+model User {
+  id              String           @id @default(uuid())
+  phoneNumber     String           @unique
+  displayName     String?
+  avatarUrl       String?
+  role            Role             @default(REGISTERED)
+  jamaat          String?
+  city            String?
+  isVerified      Boolean          @default(false)
+  
+  // Gamification
+  noorPoints      Int              @default(0)
+  currentStreak   Int              @default(0)
+  longestStreak   Int              @default(0)
+  streakFreezes   Int              @default(1)
+  lastActiveDate  DateTime?
+
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  familyProfiles  FamilyProfile[]
+  prayerLogs      PrayerLog[]
+  tasbeehSessions TasbeehSession[]
+  noorLedger      NoorPointsLedger[]
+  deedarLogs      DeedarLog[]
+
+  @@index([phoneNumber])
+  @@index([role])
+}
+
+model FamilyProfile {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  avatarUrl   String?
+  dateOfBirth DateTime?
+  isChild     Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model PrayerLog {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  salat       SalatType
+  date        DateTime  @db.Date
+  completedAt DateTime  @default(now())
+
+  @@unique([userId, salat, date])
+  @@index([userId, date])
+}
+
+model TasbeehCatalog {
+  id               String          @id @default(uuid())
+  title            String
+  transliteration  String
+  arabicText       String?
+  meaning          String
+  recommendedCount Int             @default(100)
+  occasion         TasbeehOccasion @default(GENERAL)
+  estimatedSeconds Int             @default(300)
+  isFeatured       Boolean         @default(false)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  sessions         TasbeehSession[]
+}
+
+model TasbeehSession {
+  id               String          @id @default(uuid())
+  userId           String
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasbeehId        String
+  tasbeeh          TasbeehCatalog  @relation(fields: [tasbeehId], references: [id])
+  count            Int
+  durationSeconds  Int             @default(0)
+  date             DateTime        @db.Date
+  createdAt        DateTime        @default(now())
+
+  @@index([userId, date])
+}
+
+model NoorPointsLedger {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount      Int
+  reason      String
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+}
+
+model DeedarLog {
+  id                String   @id @default(uuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date              DateTime
+  location          String
+  occasion          String?
+  notes             String?  @db.Text
+  audioRecordingUrl String?
+  photoUrl          String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([userId, date])
+}
+
+model QaiyaamRecord {
+  id               String   @id @default(uuid())
+  currentCity      String
+  country          String
+  arrivedDate      DateTime
+  verifiedByAdmin  Boolean  @default(true)
+  upcomingSchedule String?  @db.Text
+  isCurrent        Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([isCurrent])
+}
