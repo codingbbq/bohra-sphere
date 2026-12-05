@@ -1,148 +1,248 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  StyleSheet,
-  Text,
-  View,
-  TouchableOpacity,
   SafeAreaView,
   ScrollView,
   StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import {
+  calculateFatemiTimings,
+  getTodayIsoDate,
+  gregorianToJdn,
+  gregorianToMisri,
+  jdnToGregorian,
+  jdnToMisri,
+  parseIsoDate,
+  SalatName,
+  SYSTEM_MIQAATS,
+} from '@bohra-sphere/shared-types';
+import { CalendarScreen } from './src/screens/CalendarScreen';
+
+type AppTab = 'calendar' | 'home' | 'tasbeeh';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'home' | 'tasbeeh'>('home');
+  const [activeTab, setActiveTab] = useState<AppTab>('calendar');
   const [tasbeehCount, setTasbeehCount] = useState(0);
-  const targetCount = 100;
+  const [noorPoints, setNoorPoints] = useState(240);
+  const [completedSalatsByDate, setCompletedSalatsByDate] = useState<
+    Record<string, Record<string, boolean>>
+  >({});
 
-  const handleTasbeehTap = () => {
-    // Haptic feedback for tactile feel
-    try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch (e) {
-      // fallback if haptics unavailable in simulator
+  const targetCount = 100;
+  const todayIso = useMemo(() => getTodayIsoDate(), []);
+  const todayMisri = useMemo(() => gregorianToMisri(todayIso), [todayIso]);
+  const todaySalat = useMemo(
+    () => calculateFatemiTimings(19.076, 72.8777, todayIso, 5.5),
+    [todayIso],
+  );
+
+  const nearestMiqaat = useMemo(() => {
+    const p = parseIsoDate(todayIso);
+    const startJdn = gregorianToJdn(p.year, p.month, p.day);
+    for (let offset = 0; offset < 60; offset++) {
+      const m = jdnToMisri(startJdn + offset);
+      const g = jdnToGregorian(startJdn + offset);
+      const found = SYSTEM_MIQAATS.find(
+        (mq) => mq.hijriMonth === m.month && mq.hijriDay === m.day,
+      );
+      if (found) {
+        return {
+          title: found.title,
+          hijri: `${m.day} ${m.monthName} ${m.year}H`,
+          greg: `${g.day} ${g.monthShortName} ${g.year}`,
+          inDays: offset,
+        };
+      }
     }
-    setTasbeehCount((prev) => (prev + 1 > targetCount ? 1 : prev + 1));
+    return null;
+  }, [todayIso]);
+
+  const handleToggleSalat = (isoDate: string, salat: SalatName) => {
+    setCompletedSalatsByDate((prev) => {
+      const currentDay = prev[isoDate] || {};
+      const nextDone = !currentDay[salat];
+      if (nextDone) {
+        setNoorPoints((np) => np + 5);
+      }
+      return {
+        ...prev,
+        [isoDate]: {
+          ...currentDay,
+          [salat]: nextDone,
+        },
+      };
+    });
   };
 
-  const resetCount = () => {
-    setTasbeehCount(0);
+  const handleTasbeehTap = () => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch {}
+    setTasbeehCount((prev) => {
+      const next = prev + 1;
+      if (next === targetCount) {
+        setNoorPoints((np) => np + 25);
+      }
+      return next > targetCount ? 1 : next;
+    });
   };
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#1b4d3e" />
 
-      {/* Top Header */}
+      {/* Top Branded Header */}
       <View style={styles.header}>
         <View>
-          <Text style={styles.headerSubtitle}>28 JUMADA AL-AWWAL 1448</Text>
+          <Text style={styles.headerSubtitle}>
+            {todayMisri.arabicDay} · {todayMisri.day}{' '}
+            {todayMisri.monthName.toUpperCase()} {todayMisri.year}H
+          </Text>
           <Text style={styles.headerTitle}>Bohra Sphere</Text>
         </View>
         <View style={styles.noorPointsPill}>
-          <Text style={styles.noorPointsText}>✨ 180 NP</Text>
+          <Text style={styles.noorPointsText}>✨ {noorPoints} NP</Text>
         </View>
       </View>
 
-      {/* Main Content Area */}
-      <ScrollView contentContainerStyle={styles.content}>
-        {activeTab === 'home' ? (
-          <View>
-            {/* Next Prayer Hero Card */}
-            <View style={styles.heroCard}>
-              <View style={styles.badgeRow}>
-                <View style={styles.activeBadge}>
-                  <Text style={styles.activeBadgeText}>NEXT PRAYER</Text>
-                </View>
-                <Text style={styles.streakText}>🔥 7 Day Streak</Text>
-              </View>
-              <Text style={styles.prayerName}>Maghrib</Text>
-              <Text style={styles.prayerTime}>06:35 PM</Text>
-              <Text style={styles.countdown}>in 42 minutes</Text>
-            </View>
-
-            {/* Today's Prayers Timeline */}
-            <Text style={styles.sectionTitle}>Today's Salat (Fatemi)</Text>
-            <View style={styles.timingsList}>
-              {[
-                { name: 'Fajr', time: '05:32 AM', done: true },
-                { name: 'Zohr', time: '12:42 PM', done: true },
-                { name: 'Asr', time: '04:05 PM', done: true },
-                { name: 'Maghrib', time: '06:35 PM', done: false, current: true },
-                { name: 'Isha', time: '07:48 PM', done: false },
-              ].map((p, index) => (
-                <View
-                  key={index}
-                  style={[
-                    styles.prayerRow,
-                    p.current && styles.prayerRowActive,
-                  ]}
-                >
-                  <View style={styles.prayerRowLeft}>
-                    <Text style={styles.checkIcon}>{p.done ? '✓' : '○'}</Text>
-                    <Text style={[styles.prayerRowName, p.current && styles.boldText]}>
-                      {p.name}
-                    </Text>
+      {/* Active Screen */}
+      {activeTab === 'calendar' ? (
+        <CalendarScreen
+          completedSalatsByDate={completedSalatsByDate}
+          onToggleSalat={handleToggleSalat}
+        />
+      ) : (
+        <ScrollView contentContainerStyle={styles.content}>
+          {activeTab === 'home' ? (
+            <View>
+              {/* Next Prayer Hero Card */}
+              <View style={styles.heroCard}>
+                <View style={styles.badgeRow}>
+                  <View style={styles.activeBadge}>
+                    <Text style={styles.activeBadgeText}>NEXT PRAYER</Text>
                   </View>
-                  <Text style={[styles.prayerRowTime, p.current && styles.boldText]}>
-                    {p.time}
-                  </Text>
+                  <Text style={styles.streakText}>🔥 7 Day Streak</Text>
                 </View>
-              ))}
-            </View>
+                <Text style={styles.prayerName}>{todaySalat.nextSalat.label}</Text>
+                <Text style={styles.prayerTime}>{todaySalat.nextSalat.time12h}</Text>
+                <Text style={styles.countdown}>
+                  in {todaySalat.nextSalat.countdownMinutes} minutes · Mumbai
+                </Text>
+              </View>
 
-            {/* Upcoming Bohra Miqaat Card */}
-            <View style={styles.miqaatCard}>
-              <Text style={styles.miqaatTag}>UPCOMING MIQAAT</Text>
-              <Text style={styles.miqaatTitle}>Milad Imam uz Zaman SA</Text>
-              <Text style={styles.miqaatDate}>4 Jumada al-Ukhra 1448</Text>
-            </View>
-          </View>
-        ) : (
-          <View style={styles.tasbeehContainer}>
-            {/* Tasbeeh Info */}
-            <View style={styles.tasbeehCard}>
-              <Text style={styles.tasbeehTag}>TASBEEH OF THE DAY</Text>
-              <Text style={styles.arabicText}>اللّهُمّ صَلّ عَلَى مُحَمّدٍ وَآلِ مُحَمّدٍ</Text>
-              <Text style={styles.transliteration}>
-                Allahumma salle ala Muhammadin wa Aale Muhammad
-              </Text>
-              <Text style={styles.meaning}>
-                O Allah, bless Muhammad and the Family of Muhammad
-              </Text>
-            </View>
+              {/* Today's Prayers Timeline */}
+              <Text style={styles.sectionTitle}>Today's Salat (Fatemi)</Text>
+              <View style={styles.timingsList}>
+                {todaySalat.slots.map((p) => {
+                  const done = !!(completedSalatsByDate[todayIso] || {})[p.name];
+                  return (
+                    <TouchableOpacity
+                      key={p.name}
+                      onPress={() => handleToggleSalat(todayIso, p.name)}
+                      style={[styles.prayerRow, p.isCurrent && styles.prayerRowActive]}
+                    >
+                      <View style={styles.prayerRowLeft}>
+                        <Text style={styles.checkIcon}>{done ? '✓' : '○'}</Text>
+                        <Text
+                          style={[styles.prayerRowName, p.isCurrent && styles.boldText]}
+                        >
+                          {p.label}
+                        </Text>
+                      </View>
+                      <Text
+                        style={[styles.prayerRowTime, p.isCurrent && styles.boldText]}
+                      >
+                        {p.time12h}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
 
-            {/* Circular Counter */}
-            <View style={styles.counterCircle}>
-              <Text style={styles.counterNumber}>{tasbeehCount}</Text>
-              <Text style={styles.counterTarget}>/ {targetCount}</Text>
+              {/* Upcoming Bohra Miqaat Card */}
+              {nearestMiqaat && (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => setActiveTab('calendar')}
+                  style={styles.miqaatCard}
+                >
+                  <Text style={styles.miqaatTag}>
+                    UPCOMING MIQAAT{' '}
+                    {nearestMiqaat.inDays === 0
+                      ? '(TODAY)'
+                      : `· IN ${nearestMiqaat.inDays} DAYS`}
+                  </Text>
+                  <Text style={styles.miqaatTitle}>{nearestMiqaat.title}</Text>
+                  <Text style={styles.miqaatDate}>
+                    {nearestMiqaat.hijri} ({nearestMiqaat.greg})
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
+          ) : (
+            <View style={styles.tasbeehContainer}>
+              <View style={styles.tasbeehCard}>
+                <Text style={styles.tasbeehTag}>TASBEEH OF THE DAY</Text>
+                <Text style={styles.arabicText}>
+                  اللّهُمّ صَلّ عَلَى مُحَمّدٍ وَآلِ مُحَمّدٍ
+                </Text>
+                <Text style={styles.transliteration}>
+                  Allahumma salle ala Muhammadin wa Aale Muhammad
+                </Text>
+                <Text style={styles.meaning}>
+                  O Allah, bless Muhammad and the Family of Muhammad
+                </Text>
+              </View>
 
-            {/* Tap Button (Duolingo 3D Style) */}
-            <TouchableOpacity
-              activeOpacity={0.85}
-              style={styles.chunkyButton}
-              onPress={handleTasbeehTap}
-            >
-              <Text style={styles.chunkyButtonText}>TAP TO COUNT</Text>
-            </TouchableOpacity>
+              <View style={styles.counterCircle}>
+                <Text style={styles.counterNumber}>{tasbeehCount}</Text>
+                <Text style={styles.counterTarget}>/ {targetCount}</Text>
+              </View>
 
-            <TouchableOpacity style={styles.resetButton} onPress={resetCount}>
-              <Text style={styles.resetButtonText}>Reset Counter</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-      </ScrollView>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                style={styles.chunkyButton}
+                onPress={handleTasbeehTap}
+              >
+                <Text style={styles.chunkyButtonText}>TAP TO COUNT</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.resetButton}
+                onPress={() => setTasbeehCount(0)}
+              >
+                <Text style={styles.resetButtonText}>Reset Counter</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </ScrollView>
+      )}
 
       {/* Bottom Navigation */}
       <View style={styles.bottomNav}>
+        <TouchableOpacity
+          style={[styles.navItem, activeTab === 'calendar' && styles.navItemActive]}
+          onPress={() => setActiveTab('calendar')}
+        >
+          <Text style={styles.navIcon}>📅</Text>
+          <Text
+            style={[styles.navLabel, activeTab === 'calendar' && styles.navLabelActive]}
+          >
+            Calendar
+          </Text>
+        </TouchableOpacity>
+
         <TouchableOpacity
           style={[styles.navItem, activeTab === 'home' && styles.navItemActive]}
           onPress={() => setActiveTab('home')}
         >
           <Text style={styles.navIcon}>🕌</Text>
           <Text style={[styles.navLabel, activeTab === 'home' && styles.navLabelActive]}>
-            Home
+            Namaz
           </Text>
         </TouchableOpacity>
 
@@ -151,7 +251,9 @@ export default function App() {
           onPress={() => setActiveTab('tasbeeh')}
         >
           <Text style={styles.navIcon}>📿</Text>
-          <Text style={[styles.navLabel, activeTab === 'tasbeeh' && styles.navLabelActive]}>
+          <Text
+            style={[styles.navLabel, activeTab === 'tasbeeh' && styles.navLabelActive]}
+          >
             Tasbeeh
           </Text>
         </TouchableOpacity>
@@ -167,25 +269,25 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: '#1b4d3e',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   headerSubtitle: {
     color: '#d8f3dc',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.7,
   },
   headerTitle: {
     color: '#ffffff',
-    fontSize: 22,
-    fontWeight: '800',
+    fontSize: 21,
+    fontWeight: '900',
   },
   noorPointsPill: {
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
@@ -197,7 +299,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 18,
-    paddingBottom: 80,
+    paddingBottom: 90,
   },
   heroCard: {
     backgroundColor: '#1b4d3e',
@@ -259,14 +361,14 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 10,
     marginBottom: 20,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: '#e5e7eb',
   },
   prayerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 11,
     paddingHorizontal: 14,
     borderRadius: 10,
   },
@@ -301,13 +403,13 @@ const styles = StyleSheet.create({
     padding: 18,
     borderLeftWidth: 4,
     borderLeftColor: '#f4a261',
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: '#e5e7eb',
   },
   miqaatTag: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#f4a261',
+    color: '#d97706',
     letterSpacing: 0.5,
   },
   miqaatTitle: {
@@ -330,7 +432,7 @@ const styles = StyleSheet.create({
     padding: 20,
     width: '100%',
     alignItems: 'center',
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: '#e5e7eb',
     marginBottom: 24,
   },

@@ -16,6 +16,7 @@ enum Role {
 }
 
 enum SalatType {
+  SIHORI
   FAJR
   SUNRISE
   ZOHR
@@ -31,6 +32,27 @@ enum TasbeehOccasion {
   RAMADAN
   FRIDAY
   GENERAL
+}
+
+enum CalendarEventCategory {
+  WARAS
+  BIRTHDAY
+  ANNIVERSARY
+  MAJLIS
+  MIQAAT
+  CUSTOM
+}
+
+enum CalendarAnchor {
+  MISRI
+  GREGORIAN
+  BOTH
+}
+
+enum RecurrenceType {
+  NONE
+  YEARLY
+  MONTHLY
 }
 
 model User {
@@ -58,6 +80,7 @@ model User {
   tasbeehSessions TasbeehSession[]
   noorLedger      NoorPointsLedger[]
   deedarLogs      DeedarLog[]
+  calendarEvents  CalendarEvent[]
 
   @@index([phoneNumber])
   @@index([role])
@@ -158,4 +181,46 @@ model QaiyaamRecord {
   updatedAt        DateTime @updatedAt
 
   @@index([isCurrent])
+}
+
+model SystemMiqaat {
+  id          String   @id @default(uuid())
+  slug        String   @unique
+  hijriMonth  Int      // 1..12
+  hijriDay    Int      // 1..30
+  title       String
+  subtitle    String?
+  category    String   // MILAD | URUS | EID | ASHARA | MIQAAT | AYYAM
+  importance  String   @default("SIGNIFICANT") // MAJOR | SIGNIFICANT | OBSERVANCE
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([hijriMonth, hijriDay])
+}
+
+model CalendarEvent {
+  id                String                @id @default(uuid())
+  userId            String?
+  user              User?                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title             String
+  location          String?
+  notes             String?               @db.Text
+  baseGregorianDate DateTime              @db.Date
+  hijriYear         Int
+  hijriMonth        Int
+  hijriDay          Int
+  startTime         String?               // e.g. "10:00 AM"
+  endTime           String?               // e.g. "11:30 AM"
+  isAllDay          Boolean               @default(true)
+  tag               CalendarEventCategory @default(CUSTOM)
+  anchor            CalendarAnchor        @default(MISRI)
+  recurrence        RecurrenceType        @default(YEARLY)
+  colorHex          String                @default("#2d6a4f")
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  @@index([userId])
+  @@index([hijriMonth, hijriDay])
+  @@index([baseGregorianDate])
 }

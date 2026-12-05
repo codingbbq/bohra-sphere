@@ -1,3 +1,10 @@
+export * from './misri-calendar.js';
+export * from './miqaats.js';
+export * from './fatemi-prayer.js';
+
+import { SalatName, PrayerTimeSlot } from './fatemi-prayer.js';
+import { MiqaatCategory, MiqaatImportance } from './miqaats.js';
+
 // User & Identity
 export enum UserRole {
   GUEST = 'GUEST',
@@ -31,30 +38,16 @@ export interface FamilyProfile {
   isChild: boolean;
 }
 
-// Prayer & Calendar
-export enum SalatName {
-  FAJR = 'FAJR',
-  SUNRISE = 'SUNRISE',
-  ZOHR = 'ZOHR',
-  ASR = 'ASR',
-  MAGHRIB = 'MAGHRIB',
-  ISHA = 'ISHA',
-  NISF_AL_LAYL = 'NISF_AL_LAYL',
-}
-
-export interface PrayerTimeSlot {
-  name: SalatName;
-  time: string; // ISO or 24h string
-  isCompleted?: boolean;
-}
-
 export interface DailyPrayerTimesResponse {
   date: string;
   hijriDate: {
     day: number;
+    arabicDay: string;
     month: number;
     monthName: string;
+    monthShortName: string;
     year: number;
+    arabicYear: string;
   };
   gregorianDate: string;
   location: {
@@ -64,7 +57,9 @@ export interface DailyPrayerTimesResponse {
   };
   nextSalat: {
     name: SalatName;
+    label?: string;
     time: string;
+    time12h?: string;
     countdownMinutes: number;
   };
   timings: PrayerTimeSlot[];
@@ -76,8 +71,67 @@ export interface BohraEvent {
   title: string;
   dateHijri: string;
   dateGregorian: string;
-  category: 'URUS' | 'MILAD' | 'EID' | 'ASHARA' | 'MIQAAT';
+  category: MiqaatCategory;
+  importance?: MiqaatImportance;
   description?: string;
+}
+
+// Calendar Module DTOs
+export enum CalendarEventTag {
+  WARAS = 'WARAS',
+  BIRTHDAY = 'BIRTHDAY',
+  ANNIVERSARY = 'ANNIVERSARY',
+  MAJLIS = 'MAJLIS',
+  MIQAAT = 'MIQAAT',
+  CUSTOM = 'CUSTOM',
+}
+
+export enum CalendarAnchorType {
+  MISRI = 'MISRI',
+  GREGORIAN = 'GREGORIAN',
+  BOTH = 'BOTH',
+}
+
+export enum CalendarRecurrence {
+  NONE = 'NONE',
+  YEARLY = 'YEARLY',
+  MONTHLY = 'MONTHLY',
+}
+
+export interface CalendarEventItem {
+  id: string;
+  title: string;
+  subtitle?: string;
+  location?: string;
+  notes?: string;
+  isoDate: string; // Resolved YYYY-MM-DD occurrence date
+  hijriYear: number;
+  hijriMonth: number;
+  hijriDay: number;
+  hijriFormatted: string; // e.g. "20 Jumada al-Ula 1448H"
+  startTime?: string; // e.g. "10:00 AM"
+  endTime?: string; // e.g. "11:30 AM"
+  isAllDay: boolean;
+  tag: CalendarEventTag;
+  anchor: CalendarAnchorType;
+  recurrence: CalendarRecurrence;
+  isSystemMiqaat: boolean;
+  miqaatImportance?: MiqaatImportance;
+  colorHex: string;
+}
+
+export interface CreateCalendarEventPayload {
+  userId?: string;
+  title: string;
+  location?: string;
+  notes?: string;
+  isoDate: string; // YYYY-MM-DD selected date
+  startTime?: string;
+  endTime?: string;
+  isAllDay?: boolean;
+  tag: CalendarEventTag;
+  anchor: CalendarAnchorType;
+  recurrence: CalendarRecurrence;
 }
 
 // Tasbeeh

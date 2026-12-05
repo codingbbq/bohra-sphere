@@ -1,65 +1,88 @@
 import { Injectable } from '@nestjs/common';
 import {
+  BohraEvent,
+  calculateFatemiTimings,
   DailyPrayerTimesResponse,
-  SalatName,
+  getTodayIsoDate,
+  gregorianToMisri,
+  jdnToGregorian,
+  jdnToMisri,
+  gregorianToJdn,
+  parseIsoDate,
+  getSystemMiqaatsForMisriDay,
 } from '@bohra-sphere/shared-types';
 
 @Injectable()
 export class PrayerTimesService {
-  // Skeleton implementation of Fatemi prayer calculation & Hijri bridge
   calculateDailySchedule(
     latitude: number,
     longitude: number,
     dateString?: string,
   ): DailyPrayerTimesResponse {
-    const targetDate = dateString ? new Date(dateString) : new Date();
+    const isoDate = dateString ? dateString.split('T')[0] : getTodayIsoDate();
+    const { year, month, day } = parseIsoDate(isoDate);
+    const misri = gregorianToMisri(isoDate);
+    const { slots, nextSalat } = calculateFatemiTimings(latitude, longitude, isoDate);
 
-    // Mock/Baseline Fatemi timings for initial scaffold
-    const timings = [
-      { name: SalatName.FAJR, time: '05:32', isCompleted: false },
-      { name: SalatName.SUNRISE, time: '06:48', isCompleted: false },
-      { name: SalatName.ZOHR, time: '12:42', isCompleted: false },
-      { name: SalatName.ASR, time: '16:05', isCompleted: false },
-      { name: SalatName.MAGHRIB, time: '18:35', isCompleted: false },
-      { name: SalatName.ISHA, time: '19:48', isCompleted: false },
-      { name: SalatName.NISF_AL_LAYL, time: '00:08', isCompleted: false },
-    ];
+    const targetDateObj = new Date(Date.UTC(year, month - 1, day));
+    const gregorianFormatted = targetDateObj.toLocaleDateString('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      timeZone: 'UTC',
+    });
+
+    // Gather upcoming major/significant Miqaats over next 45 days
+    const startJdn = gregorianToJdn(year, month, day);
+    const upcomingEvents: BohraEvent[] = [];
+    for (let offset = 0; offset <= 45 && upcomingEvents.length < 5; offset++) {
+      const dJdn = startJdn + offset;
+      const dMisri = jdnToMisri(dJdn);
+      const dGreg = jdnToGregorian(dJdn);
+      const matches = getSystemMiqaatsForMisriDay(dMisri.month, dMisri.day, false);
+      for (const m of matches) {
+        upcomingEvents.push({
+          id: `${m.slug}-${dMisri.year}`,
+          title: m.title,
+          dateHijri: `${dMisri.day} ${dMisri.monthName} ${dMisri.year}H`,
+          dateGregorian: dGreg.isoDate,
+          category: m.category,
+          importance: m.importance,
+          description: m.subtitle,
+        });
+      }
+    }
 
     return {
-      date: targetDate.toISOString().split('T')[0],
-      gregorianDate: targetDate.toLocaleDateString('en-US', {
-        weekday: 'long',
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      }),
+      date: isoDate,
+      gregorianDate: gregorianFormatted,
       hijriDate: {
-        day: 28,
-        month: 5,
-        monthName: 'Jumada al-Awwal',
-        year: 1448,
+        day: misri.day,
+        arabicDay: misri.arabicDay,
+        month: misri.month,
+        monthName: misri.monthName,
+        monthShortName: misri.monthShortName,
+        year: misri.year,
+        arabicYear: misri.arabicYear,
       },
       location: {
         latitude,
         longitude,
-        cityName: 'Auto-detected',
+        cityName:
+          Math.abs(latitude - 19.076) < 0.5 && Math.abs(longitude - 72.8777) < 0.5
+            ? 'Mumbai, India'
+            : 'Selected Location',
       },
       nextSalat: {
-        name: SalatName.MAGHRIB,
-        time: '18:35',
-        countdownMinutes: 45,
+        name: nextSalat.name,
+        label: nextSalat.label,
+        time: nextSalat.time,
+        time12h: nextSalat.time12h,
+        countdownMinutes: nextSalat.countdownMinutes,
       },
-      timings,
-      upcomingEvents: [
-        {
-          id: 'event-1',
-          title: 'Milad Mubarak Imam uz Zaman SA',
-          dateHijri: '4 Jumada al-Ukhra 1448',
-          dateGregorian: '2026-11-24',
-          category: 'MILAD',
-          description: 'Milad of 21st Imam al-Tayyib SA',
-        },
-      ],
+      timings: slots,
+      upcomingEvents,
     };
   }
 }

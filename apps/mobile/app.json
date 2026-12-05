@@ -22,11 +22,6 @@
         "backgroundColor": "#1b4d3e"
       },
       "package": "com.codingbbq.bohrasphere"
-    },
-    "plugins": [
-      [
-        "expo-haptics"
-      ]
-    ]
+    }
   }
 }

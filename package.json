@@ -5,7 +5,9 @@
     "build": "turbo run build",
     "dev": "turbo run dev",
     "lint": "turbo run lint",
-    "format": "prettier --write \"**/*.{ts,tsx,md,json}\""
+    "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
+    "db": "pnpm --filter @bohra-sphere/database db:studio",
+    "expo": "pnpm --filter @bohra-sphere/mobile start"
   },
   "devDependencies": {
     "prettier": "^3.5.0",

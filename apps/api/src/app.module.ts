@@ -4,6 +4,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { HealthModule } from './modules/health/health.module';
 import { PrayerTimesModule } from './modules/prayer-times/prayer-times.module';
 import { TasbeehModule } from './modules/tasbeeh/tasbeeh.module';
+import { CalendarModule } from './modules/calendar/calendar.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { TasbeehModule } from './modules/tasbeeh/tasbeeh.module';
     HealthModule,
     PrayerTimesModule,
     TasbeehModule,
+    CalendarModule,
   ],
 })
 export class AppModule {}
