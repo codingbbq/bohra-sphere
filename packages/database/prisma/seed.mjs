@@ -216,6 +216,128 @@ async function main() {
     console.log('✅ Seeded 4 sample CalendarEvents (Majlis, Waras, Birthday, Anniversary)');
   }
 
+  // 5. Seed Starter Habits + 95 Days of Heatmap History
+  const existingHabitsCount = await prisma.habit.count();
+  if (existingHabitsCount === 0) {
+    const starterHabits = [
+      {
+        title: 'Read Quran',
+        subtitle: 'Surah Yasin · 15 mins daily',
+        icon: '📖',
+        colorHex: '#10b981',
+        category: 'AMAL',
+        targetCount: 1,
+        unitLabel: 'session',
+        goalPeriod: 'Daily',
+        reminderEnabled: true,
+        reminderTime: '06:15 AM',
+        completionRate: 0.86,
+        doneToday: true,
+      },
+      {
+        title: 'Pray all 5 Faraz Namaaz',
+        subtitle: 'Fajr · Zohr · Asr · Maghrib · Isha',
+        icon: '🕌',
+        colorHex: '#f59e0b',
+        category: 'AMAL',
+        targetCount: 5,
+        unitLabel: 'salat',
+        goalPeriod: 'Daily',
+        reminderEnabled: true,
+        reminderTime: 'At Salat Times',
+        completionRate: 0.82,
+        todayInitial: 3,
+      },
+      {
+        title: 'Drink water',
+        subtitle: '8 glasses a day',
+        icon: '💧',
+        colorHex: '#38bdf8',
+        category: 'HEALTH',
+        targetCount: 8,
+        unitLabel: 'glasses',
+        goalPeriod: 'Daily',
+        reminderEnabled: true,
+        reminderTime: 'Every 2 hrs',
+        completionRate: 0.78,
+        todayInitial: 5,
+      },
+      {
+        title: 'Exercise',
+        subtitle: '5km outdoor walk / workout',
+        icon: '🏃',
+        colorHex: '#f43f5e',
+        category: 'HEALTH',
+        targetCount: 1,
+        unitLabel: 'workout',
+        goalPeriod: 'Daily',
+        reminderEnabled: false,
+        completionRate: 0.72,
+        doneToday: false,
+      },
+    ];
+
+    for (let hIdx = 0; hIdx < starterHabits.length; hIdx++) {
+      const sh = starterHabits[hIdx];
+      const createdHabit = await prisma.habit.create({
+        data: {
+          userId: demoUser.id,
+          title: sh.title,
+          subtitle: sh.subtitle,
+          icon: sh.icon,
+          colorHex: sh.colorHex,
+          category: sh.category,
+          targetCount: sh.targetCount,
+          unitLabel: sh.unitLabel,
+          goalPeriod: sh.goalPeriod,
+          reminderEnabled: sh.reminderEnabled,
+          reminderTime: sh.reminderTime ?? null,
+        },
+      });
+
+      const logsData = [];
+      for (let daysAgo = 95; daysAgo >= 0; daysAgo--) {
+        const d = new Date();
+        d.setUTCHours(0, 0, 0, 0);
+        d.setUTCDate(d.getUTCDate() - daysAgo);
+
+        if (daysAgo === 0) {
+          const todayVal =
+            sh.todayInitial !== undefined
+              ? sh.todayInitial
+              : sh.doneToday
+                ? sh.targetCount
+                : 0;
+          if (todayVal > 0) {
+            logsData.push({ habitId: createdHabit.id, date: d, count: todayVal });
+          }
+          continue;
+        }
+
+        // Deterministic realistic streak pattern (guaranteed recent 6-day streak!)
+        const pseudoRand = ((daysAgo * 17 + hIdx * 31) % 100) / 100;
+        if (daysAgo <= 6 || pseudoRand < sh.completionRate) {
+          logsData.push({
+            habitId: createdHabit.id,
+            date: d,
+            count: sh.targetCount,
+          });
+        } else if (sh.targetCount > 1 && pseudoRand < sh.completionRate + 0.14) {
+          logsData.push({
+            habitId: createdHabit.id,
+            date: d,
+            count: Math.max(1, Math.floor(sh.targetCount * 0.6)),
+          });
+        }
+      }
+
+      if (logsData.length > 0) {
+        await prisma.habitLog.createMany({ data: logsData });
+      }
+    }
+    console.log('✅ Seeded 4 Starter Habits with 95 days of streak & heatmap history');
+  }
+
   console.log('🎉 Database seed completed!');
 }
 

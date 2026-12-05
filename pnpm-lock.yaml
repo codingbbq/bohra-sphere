@@ -90,6 +90,9 @@ importers:
 
   apps/mobile:
     dependencies:
+      '@babel/runtime':
+        specifier: ^7.29.14
+        version: 7.29.14
       '@bohra-sphere/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types

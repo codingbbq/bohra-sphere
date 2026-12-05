@@ -1,6 +1,7 @@
 export * from './misri-calendar.js';
 export * from './miqaats.js';
 export * from './fatemi-prayer.js';
+export * from './habits.js';
 
 import { SalatName, PrayerTimeSlot } from './fatemi-prayer.js';
 import { MiqaatCategory, MiqaatImportance } from './miqaats.js';

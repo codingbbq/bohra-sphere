@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   SafeAreaView,
   ScrollView,
@@ -8,58 +8,67 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SalatName } from '@bohra-sphere/shared-types';
+import {
+  CreateHabitPayload,
+  getTodayIsoDate,
+  HabitItem,
+  SalatName,
+} from '@bohra-sphere/shared-types';
+import {
+  createHabitRequest,
+  deleteHabitRequest,
+  fetchHabitsRequest,
+  getInitialOfflineHabits,
+  logHabitDateRequest,
+} from './src/api/habitsApi';
+import { HabitDetailModal } from './src/components/habits/HabitDetailModal';
+import { NewHabitModal } from './src/components/habits/NewHabitModal';
 import {
   STARTER_TASBEEH_PRESETS,
   TasbeehCounterModal,
   TasbeehPreset,
 } from './src/components/home/TasbeehCounterModal';
 import { CalendarScreen } from './src/screens/CalendarScreen';
-import { HabitTodoItem, HomeScreen } from './src/screens/HomeScreen';
+import { HabitsScreen } from './src/screens/HabitsScreen';
+import { HomeScreen } from './src/screens/HomeScreen';
 
-type AppTab = 'home' | 'calendar' | 'tasbeeh' | 'ziyarat' | 'account';
-
-const INITIAL_TODOS: HabitTodoItem[] = [
-  {
-    id: 'todo-1',
-    title: 'Pray all 5 Faraz Namaaz',
-    subtitle: '3 of 5 logged today',
-    done: false,
-  },
-  {
-    id: 'todo-2',
-    title: 'Read Quran',
-    subtitle: 'Surah Yasin · 10 mins',
-    done: true,
-  },
-  {
-    id: 'todo-3',
-    title: 'Recite Morning Dua',
-    subtitle: 'Fajr adhkar completed',
-    done: true,
-  },
-  {
-    id: 'todo-4',
-    title: 'Exercise',
-    subtitle: '30 mins walk / workout',
-    done: false,
-  },
-];
+type AppTab = 'home' | 'calendar' | 'habits' | 'tasbeeh' | 'account';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [noorPoints, setNoorPoints] = useState(240);
   const [streakDays] = useState(14);
+  const todayIso = useMemo(() => getTodayIsoDate(), []);
 
-  // Starter Tasbeeh state (starts at 340 of 500 goal matching wireframe screenshot!)
+  // Tasbeeh state
   const [activeTasbeeh, setActiveTasbeeh] = useState<TasbeehPreset>(
     STARTER_TASBEEH_PRESETS[0],
   );
   const [tasbeehCount, setTasbeehCount] = useState(340);
   const [showTasbeehWindow, setShowTasbeehWindow] = useState(false);
 
-  // Habits / To-Do state
-  const [todos, setTodos] = useState<HabitTodoItem[]>(INITIAL_TODOS);
+  // Habits & To-Do Module state
+  const [habits, setHabits] = useState<HabitItem[]>(() => getInitialOfflineHabits());
+  const [habitsSynced, setHabitsSynced] = useState(false);
+  const [showNewHabitModal, setShowNewHabitModal] = useState(false);
+  const [selectedHabitIdForInsights, setSelectedHabitIdForInsights] = useState<
+    string | null
+  >(null);
+
+  const loadHabits = useCallback(async () => {
+    const res = await fetchHabitsRequest();
+    setHabits(res.habits);
+    setHabitsSynced(res.fromBackend);
+  }, []);
+
+  useEffect(() => {
+    loadHabits();
+  }, [loadHabits]);
+
+  const activeInsightHabit = useMemo(
+    () => habits.find((h) => h.id === selectedHabitIdForInsights) || null,
+    [habits, selectedHabitIdForInsights],
+  );
 
   // Prayer logs shared with Calendar screen
   const [completedSalatsByDate, setCompletedSalatsByDate] = useState<
@@ -83,30 +92,40 @@ export default function App() {
     });
   };
 
-  const handleToggleTodo = (id: string) => {
-    setTodos((prev) =>
-      prev.map((item) => {
-        if (item.id !== id) return item;
-        const nextDone = !item.done;
-        if (nextDone) {
-          setNoorPoints((np) => np + 5);
-        }
-        return { ...item, done: nextDone };
-      }),
-    );
-  };
+  const handleUpdateHabitDateCount = useCallback(
+    (habitId: string, isoDate: string, nextCount: number) => {
+      const clamped = Math.max(0, nextCount);
+      setHabits((prev) =>
+        prev.map((h) => {
+          if (h.id !== habitId) return h;
+          const prevVal = h.logsByDate[isoDate] || 0;
+          const target = Math.max(1, h.targetCount || 1);
+          if (prevVal < target && clamped >= target) {
+            setNoorPoints((np) => np + 10);
+          }
+          const updatedLogs = { ...h.logsByDate };
+          if (clamped === 0) {
+            delete updatedLogs[isoDate];
+          } else {
+            updatedLogs[isoDate] = clamped;
+          }
+          return { ...h, logsByDate: updatedLogs };
+        }),
+      );
+      logHabitDateRequest(habitId, isoDate, clamped);
+    },
+    [],
+  );
 
-  const handleAddTodo = (title: string) => {
-    setTodos((prev) => [
-      ...prev,
-      {
-        id: `todo-${Date.now()}`,
-        title,
-        subtitle: 'Added today',
-        done: false,
-      },
-    ]);
-  };
+  const handleCreateHabit = useCallback(async (payload: CreateHabitPayload) => {
+    const created = await createHabitRequest(payload);
+    setHabits((prev) => [...prev, created]);
+  }, []);
+
+  const handleDeleteHabit = useCallback((habitId: string) => {
+    setHabits((prev) => prev.filter((h) => h.id !== habitId));
+    deleteHabitRequest(habitId);
+  }, []);
 
   const handleTapTasbeeh = () => {
     setTasbeehCount((prev) => {
@@ -118,9 +137,16 @@ export default function App() {
     });
   };
 
+  const isDarkTab = activeTab === 'habits';
+
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#f6f7f6" />
+    <SafeAreaView
+      style={[styles.container, isDarkTab && { backgroundColor: '#0b1120' }]}
+    >
+      <StatusBar
+        barStyle={isDarkTab ? 'light-content' : 'dark-content'}
+        backgroundColor={isDarkTab ? '#0b1120' : '#f6f7f6'}
+      />
 
       {/* Main Tab Views */}
       <View style={styles.body}>
@@ -130,9 +156,13 @@ export default function App() {
             tasbeehCount={tasbeehCount}
             activeTasbeeh={activeTasbeeh}
             streakDays={streakDays}
-            todos={todos}
-            onToggleTodo={handleToggleTodo}
-            onAddTodo={handleAddTodo}
+            habits={habits}
+            onUpdateHabitTodayCount={(habitId, nextCount) =>
+              handleUpdateHabitDateCount(habitId, todayIso, nextCount)
+            }
+            onOpenNewHabitModal={() => setShowNewHabitModal(true)}
+            onOpenHabitsTrackerTab={() => setActiveTab('habits')}
+            onOpenHabitInsights={(habit) => setSelectedHabitIdForInsights(habit.id)}
             onOpenTasbeehWindow={() => setShowTasbeehWindow(true)}
             onOpenCalendarTab={() => setActiveTab('calendar')}
           />
@@ -142,6 +172,21 @@ export default function App() {
           <CalendarScreen
             completedSalatsByDate={completedSalatsByDate}
             onToggleSalat={handleToggleSalat}
+          />
+        )}
+
+        {activeTab === 'habits' && (
+          <HabitsScreen
+            habits={habits}
+            isSyncedWithApi={habitsSynced}
+            onOpenNewHabit={() => setShowNewHabitModal(true)}
+            onSelectHabitForInsights={(habit) =>
+              setSelectedHabitIdForInsights(habit.id)
+            }
+            onUpdateTodayCount={(habitId, nextCount) =>
+              handleUpdateHabitDateCount(habitId, todayIso, nextCount)
+            }
+            onDeleteHabit={handleDeleteHabit}
           />
         )}
 
@@ -161,7 +206,8 @@ export default function App() {
                 <Text style={styles.launchHeroTag}>ACTIVE TASBEEH</Text>
                 <Text style={styles.launchHeroTitle}>{activeTasbeeh.title}</Text>
                 <Text style={styles.launchHeroProgress}>
-                  {tasbeehCount} / {activeTasbeeh.goal} counts · 🔥 {streakDays}-day streak
+                  {tasbeehCount} / {activeTasbeeh.goal} counts · 🔥 {streakDays}-day
+                  streak
                 </Text>
               </View>
               <View style={styles.openPill}>
@@ -199,38 +245,11 @@ export default function App() {
           </ScrollView>
         )}
 
-        {activeTab === 'ziyarat' && (
-          <ScrollView contentContainerStyle={styles.placeholderScroll}>
-            <Text style={styles.pageTitle}>Safar Passport & Ziyarat</Text>
-            <Text style={styles.pageSub}>
-              Starter preview · Upcoming Urus, worldwide Mazar locations & check-in stamps.
-            </Text>
-
-            <View style={styles.starterCard}>
-              <Text style={styles.starterBadge}>SAFAR PASSPORT</Text>
-              <Text style={styles.starterBigStat}>6 of 42 Ziyarats Visited</Text>
-              <Text style={styles.starterDesc}>
-                Raudat Tahera (Mumbai) · Saifee Masjid · Ahmedabad Mazar-e-Qutbi · Surat
-              </Text>
-            </View>
-
-            <View style={styles.starterCard}>
-              <Text style={styles.starterBadge}>NEXT UPCOMING URUS</Text>
-              <Text style={styles.starterBigStat}>
-                Urus Syedna Qutubkhan Qutbuddin Shaheed RA
-              </Text>
-              <Text style={styles.starterDesc}>
-                27 Jumada al-Ukhra 1448H · Ahmedabad, India
-              </Text>
-            </View>
-          </ScrollView>
-        )}
-
         {activeTab === 'account' && (
           <ScrollView contentContainerStyle={styles.placeholderScroll}>
             <Text style={styles.pageTitle}>My Account</Text>
             <Text style={styles.pageSub}>
-              Profile, Noor Points,Moulas Deedar Journal & Family Sub-profiles.
+              Profile, Noor Points, Safar Passport & Moula Deedar Journal.
             </Text>
 
             <View style={styles.starterCard}>
@@ -242,17 +261,41 @@ export default function App() {
             </View>
 
             <View style={styles.starterCard}>
+              <Text style={styles.starterBadge}>SAFAR PASSPORT & ZIYARAT</Text>
+              <Text style={styles.starterBigStat}>6 of 42 Ziyarats Visited</Text>
+              <Text style={styles.starterDesc}>
+                Raudat Tahera · Saifee Masjid · Ahmedabad Mazar-e-Qutbi · Surat
+              </Text>
+            </View>
+
+            <View style={styles.starterCard}>
               <Text style={styles.starterBadge}>MOULA DEEDAR JOURNAL</Text>
               <Text style={styles.starterBigStat}>12 Blessed Deedars Logged</Text>
               <Text style={styles.starterDesc}>
-                Private timeline with voice & text memories (Module coming next)
+                Private timeline with voice & text memories
               </Text>
             </View>
           </ScrollView>
         )}
       </View>
 
-      {/* Dedicated Tasbeeh Counter Window (opens over any screen) */}
+      {/* Screen 1: New Habit Page Modal (Wireframe 3d519e0b.png) */}
+      <NewHabitModal
+        visible={showNewHabitModal}
+        onClose={() => setShowNewHabitModal(false)}
+        onSave={handleCreateHabit}
+      />
+
+      {/* Screen 3: Habit Insights & Monthly Calendar Modal (Wireframe 9b919a9c.png) */}
+      <HabitDetailModal
+        visible={!!activeInsightHabit}
+        habit={activeInsightHabit}
+        onClose={() => setSelectedHabitIdForInsights(null)}
+        onUpdateDateCount={handleUpdateHabitDateCount}
+        onDeleteHabit={handleDeleteHabit}
+      />
+
+      {/* Dedicated Tasbeeh Counter Window */}
       <TasbeehCounterModal
         visible={showTasbeehWindow}
         onClose={() => setShowTasbeehWindow(false)}
@@ -268,13 +311,21 @@ export default function App() {
       />
 
       {/* 5-Item Bottom Navigation Menu */}
-      <View style={styles.bottomNav}>
+      <View
+        style={[
+          styles.bottomNav,
+          isDarkTab && {
+            backgroundColor: '#0f172a',
+            borderTopColor: '#1e293b',
+          },
+        ]}
+      >
         {(
           [
             { key: 'home', icon: '🏠', label: 'Home' },
             { key: 'calendar', icon: '📅', label: 'Calendar' },
+            { key: 'habits', icon: '✅', label: 'Habits' },
             { key: 'tasbeeh', icon: '📿', label: 'Tasbeeh' },
-            { key: 'ziyarat', icon: '🕋', label: 'Ziyarat' },
             { key: 'account', icon: '👤', label: 'Account' },
           ] as const
         ).map((tab) => {
@@ -283,11 +334,21 @@ export default function App() {
             <TouchableOpacity
               key={tab.key}
               activeOpacity={0.75}
-              style={[styles.navItem, isActive && styles.navItemActive]}
+              style={[
+                styles.navItem,
+                isActive && styles.navItemActive,
+                isActive && isDarkTab && { borderTopColor: '#34d399' },
+              ]}
               onPress={() => setActiveTab(tab.key)}
             >
               <Text style={styles.navIcon}>{tab.icon}</Text>
-              <Text style={[styles.navLabel, isActive && styles.navLabelActive]}>
+              <Text
+                style={[
+                  styles.navLabel,
+                  isActive && styles.navLabelActive,
+                  isDarkTab && { color: isActive ? '#34d399' : '#64748b' },
+                ]}
+              >
                 {tab.label}
               </Text>
             </TouchableOpacity>

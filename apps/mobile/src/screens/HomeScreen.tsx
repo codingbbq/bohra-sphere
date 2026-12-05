@@ -1,37 +1,26 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import {
   calculateFatemiTimings,
+  computeHabitInsights,
   getTodayIsoDate,
   gregorianToMisri,
+  HabitItem,
 } from '@bohra-sphere/shared-types';
 import { NoorTrailModal } from '../components/home/NoorTrailModal';
 import { TasbeehPreset } from '../components/home/TasbeehCounterModal';
-
-export interface HabitTodoItem {
-  id: string;
-  title: string;
-  subtitle?: string;
-  done: boolean;
-}
 
 interface Props {
   noorPoints: number;
   tasbeehCount: number;
   activeTasbeeh: TasbeehPreset;
   streakDays: number;
-  todos: HabitTodoItem[];
-  onToggleTodo: (id: string) => void;
-  onAddTodo: (title: string) => void;
+  habits: HabitItem[];
+  onUpdateHabitTodayCount: (habitId: string, nextCount: number) => void;
+  onOpenNewHabitModal: () => void;
+  onOpenHabitsTrackerTab: () => void;
+  onOpenHabitInsights: (habit: HabitItem) => void;
   onOpenTasbeehWindow: () => void;
   onOpenCalendarTab: () => void;
 }
@@ -44,15 +33,15 @@ export const HomeScreen: React.FC<Props> = ({
   tasbeehCount,
   activeTasbeeh,
   streakDays,
-  todos,
-  onToggleTodo,
-  onAddTodo,
+  habits,
+  onUpdateHabitTodayCount,
+  onOpenNewHabitModal,
+  onOpenHabitsTrackerTab,
+  onOpenHabitInsights,
   onOpenTasbeehWindow,
   onOpenCalendarTab,
 }) => {
   const [showNoorTrail, setShowNoorTrail] = useState(false);
-  const [showAddTodoModal, setShowAddTodoModal] = useState(false);
-  const [newTodoText, setNewTodoText] = useState('');
 
   const todayIso = useMemo(() => getTodayIsoDate(), []);
   const todayMisri = useMemo(() => gregorianToMisri(todayIso), [todayIso]);
@@ -71,18 +60,12 @@ export const HomeScreen: React.FC<Props> = ({
     return `${m} min remaining`;
   }, [salat.nextSalat.countdownMinutes]);
 
-  const completedTodosCount = todos.filter((t) => t.done).length;
-  const todayBarRatio = Math.max(0.2, Math.min(1, tasbeehCount / activeTasbeeh.goal));
+  const completedHabitsCount = useMemo(() => {
+    return habits.filter((h) => computeHabitInsights(h, todayIso).isCompletedToday)
+      .length;
+  }, [habits, todayIso]);
 
-  const handleCreateTodo = () => {
-    if (!newTodoText.trim()) return;
-    try {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch {}
-    onAddTodo(newTodoText.trim());
-    setNewTodoText('');
-    setShowAddTodoModal(false);
-  };
+  const todayBarRatio = Math.max(0.2, Math.min(1, tasbeehCount / activeTasbeeh.goal));
 
   return (
     <View style={styles.screen}>
@@ -90,7 +73,7 @@ export const HomeScreen: React.FC<Props> = ({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* 1. Greeting Header ("Assalam Walekum / Idrish" from Wireframe) */}
+        {/* 1. Greeting Header */}
         <View style={styles.greetingRow}>
           <View style={{ flex: 1 }}>
             <Text style={styles.salamText}>Assalam Walekum,</Text>
@@ -106,7 +89,7 @@ export const HomeScreen: React.FC<Props> = ({
           </View>
         </View>
 
-        {/* 2. Qaiyaam Sharif Card (Wireframe bab27443.png -> opens Noor Trail) */}
+        {/* 2. Qaiyaam Sharif Card */}
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => setShowNoorTrail(true)}
@@ -127,7 +110,7 @@ export const HomeScreen: React.FC<Props> = ({
           <Text style={styles.qaiyaamChevron}>›</Text>
         </TouchableOpacity>
 
-        {/* 3. Next Prayer Timing Banner (Wireframe 4a35bb99.png warm sunset card) */}
+        {/* 3. Next Prayer Timing Banner */}
         <TouchableOpacity
           activeOpacity={0.88}
           onPress={onOpenCalendarTab}
@@ -142,69 +125,141 @@ export const HomeScreen: React.FC<Props> = ({
             <Text style={styles.prayerCountdown}>{countdownFormatted}</Text>
           </View>
 
-          {/* Decorative Mosque / Dome Emblem */}
           <View style={styles.prayerArtworkCircle}>
             <Text style={styles.prayerArtworkEmoji}>🕌</Text>
             <Text style={styles.prayerViewAll}>All Times ›</Text>
           </View>
         </TouchableOpacity>
 
-        {/* 4. My Habits / To-Do Widget (Wireframe "My Habits" card with checkboxes & + FAB) */}
+        {/* 4. My Habits / To-Do Widget (Connected to Full Habits Module!) */}
         <View style={styles.habitsCard}>
-          <View style={styles.habitsHeader}>
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={onOpenHabitsTrackerTab}
+            style={styles.habitsHeader}
+          >
             <View>
-              <Text style={styles.habitsTitle}>My Habits & To-Do</Text>
+              <Text style={styles.habitsTitle}>My Habits</Text>
               <Text style={styles.habitsSub}>
-                {completedTodosCount} of {todos.length} completed today
+                {completedHabitsCount} of {habits.length} completed today
               </Text>
             </View>
-            <View style={styles.habitsProgressBadge}>
-              <Text style={styles.habitsProgressText}>
-                {todos.length > 0
-                  ? `${Math.round((completedTodosCount / todos.length) * 100)}%`
-                  : '0%'}
-              </Text>
+
+            <View style={styles.streaksLinkWrap}>
+              <Text style={styles.streaksLinkText}>Streaks ›</Text>
             </View>
-          </View>
+          </TouchableOpacity>
 
           <View style={styles.divider} />
 
           <View style={styles.todoListWrap}>
-            {todos.map((item) => (
-              <TouchableOpacity
-                key={item.id}
-                activeOpacity={0.75}
-                onPress={() => {
-                  try {
-                    Haptics.selectionAsync();
-                  } catch {}
-                  onToggleTodo(item.id);
-                }}
-                style={styles.todoRow}
-              >
-                <View style={[styles.checkbox, item.done && styles.checkboxDone]}>
-                  {item.done && <Text style={styles.checkmark}>✓</Text>}
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={[styles.todoTitle, item.done && styles.todoTitleDone]}
+            {habits.map((habit) => {
+              const stats = computeHabitInsights(habit, todayIso);
+              const target = Math.max(1, habit.targetCount || 1);
+
+              return (
+                <View key={habit.id} style={styles.todoRow}>
+                  {/* Left Checkbox or Status Indicator */}
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    onPress={() => {
+                      try {
+                        Haptics.selectionAsync();
+                      } catch {}
+                      if (target === 1) {
+                        onUpdateHabitTodayCount(
+                          habit.id,
+                          stats.isCompletedToday ? 0 : 1,
+                        );
+                      } else {
+                        const next =
+                          stats.todayCount >= target ? 0 : stats.todayCount + 1;
+                        onUpdateHabitTodayCount(habit.id, next);
+                      }
+                    }}
+                    style={[
+                      styles.checkbox,
+                      { borderColor: habit.colorHex },
+                      stats.isCompletedToday && {
+                        backgroundColor: habit.colorHex,
+                      },
+                    ]}
                   >
-                    {item.title}
-                  </Text>
-                  {item.subtitle ? (
-                    <Text style={styles.todoSubtitle}>{item.subtitle}</Text>
-                  ) : null}
+                    {stats.isCompletedToday ? (
+                      <Text style={styles.checkmark}>✓</Text>
+                    ) : target > 1 && stats.todayCount > 0 ? (
+                      <Text style={[styles.partialNum, { color: habit.colorHex }]}>
+                        {stats.todayCount}
+                      </Text>
+                    ) : null}
+                  </TouchableOpacity>
+
+                  {/* Middle Title & Subtitle -> Tapping opens Habit Insights! */}
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => onOpenHabitInsights(habit)}
+                    style={{ flex: 1 }}
+                  >
+                    <View style={styles.todoTitleLine}>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.todoTitle,
+                          stats.isCompletedToday && styles.todoTitleDone,
+                        ]}
+                      >
+                        {habit.icon} {habit.title}
+                      </Text>
+                      {stats.currentStreak > 0 && (
+                        <Text style={styles.inlineStreak}>
+                          🔥 {stats.currentStreak}d
+                        </Text>
+                      )}
+                    </View>
+                    {habit.subtitle ? (
+                      <Text style={styles.todoSubtitle} numberOfLines={1}>
+                        {habit.subtitle}
+                      </Text>
+                    ) : null}
+                  </TouchableOpacity>
+
+                  {/* Right Inline Counter for multi-step goals (e.g. 5/8 glasses) */}
+                  {target > 1 && (
+                    <View style={styles.miniCounterWrap}>
+                      <Text style={styles.miniCounterText}>
+                        {stats.todayCount}/{target}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => {
+                          try {
+                            Haptics.impactAsync(
+                              Haptics.ImpactFeedbackStyle.Light,
+                            );
+                          } catch {}
+                          onUpdateHabitTodayCount(habit.id, stats.todayCount + 1);
+                        }}
+                        style={[
+                          styles.miniPlusBtn,
+                          { backgroundColor: habit.colorHex },
+                        ]}
+                      >
+                        <Text style={styles.miniPlusText}>＋</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
                 </View>
-              </TouchableOpacity>
-            ))}
+              );
+            })}
           </View>
 
-          {/* Bottom-right + Add Habit circular button matching Wireframe */}
+          {/* Bottom Row: Tap hint + Circular '+' Button -> opens New Habit Page */}
           <View style={styles.habitsFooterRow}>
-            <Text style={styles.habitStreakHint}>+5 NP per habit completed</Text>
+            <Text style={styles.habitStreakHint}>
+              Tap any habit for 6-month insights
+            </Text>
             <TouchableOpacity
               activeOpacity={0.85}
-              onPress={() => setShowAddTodoModal(true)}
+              onPress={onOpenNewHabitModal}
               style={styles.addHabitCircleBtn}
             >
               <Text style={styles.addHabitPlus}>＋</Text>
@@ -212,7 +267,7 @@ export const HomeScreen: React.FC<Props> = ({
           </View>
         </View>
 
-        {/* 5. Today's Tasbeeh Counter Widget (Wireframe a8d625c5.png -> opens Tasbeeh Window) */}
+        {/* 5. Today's Tasbeeh Counter Widget */}
         <TouchableOpacity
           activeOpacity={0.88}
           onPress={onOpenTasbeehWindow}
@@ -234,7 +289,6 @@ export const HomeScreen: React.FC<Props> = ({
               <Text style={styles.tasbeehGoalText}>of {activeTasbeeh.goal} goal</Text>
             </View>
 
-            {/* 7-Bar Weekly Activity Chart */}
             <View style={styles.barsChartRow}>
               {WEEKLY_PAST_BARS.map((ratio, idx) => (
                 <View
@@ -250,7 +304,6 @@ export const HomeScreen: React.FC<Props> = ({
 
           <View style={styles.divider} />
 
-          {/* Bottom Mini Heatmap + Streak */}
           <View style={styles.tasbeehBottomRow}>
             <View style={styles.miniHeatmapRow}>
               {MINI_HEATMAP.map((lvl, idx) => (
@@ -271,44 +324,10 @@ export const HomeScreen: React.FC<Props> = ({
         </TouchableOpacity>
       </ScrollView>
 
-      {/* Qaiyaam Sharif -> Noor Trail Modal */}
       <NoorTrailModal
         visible={showNoorTrail}
         onClose={() => setShowNoorTrail(false)}
       />
-
-      {/* Quick Add Habit / To-Do Modal */}
-      <Modal
-        visible={showAddTodoModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowAddTodoModal(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Add Habit / To-Do</Text>
-            <TextInput
-              value={newTodoText}
-              onChangeText={setNewTodoText}
-              placeholder="e.g., Read 1 Ruku Quran, Morning Walk..."
-              placeholderTextColor="#9ca3af"
-              autoFocus
-              style={styles.modalInput}
-            />
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                onPress={() => setShowAddTodoModal(false)}
-                style={styles.cancelBtn}
-              >
-                <Text style={styles.cancelBtnText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={handleCreateTodo} style={styles.saveBtn}>
-                <Text style={styles.saveBtnText}>Add Item</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 };
@@ -357,8 +376,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
   },
-
-  // Qaiyaam Sharif Card
   qaiyaamCard: {
     backgroundColor: '#fff9ed',
     borderRadius: 18,
@@ -401,8 +418,6 @@ const styles = StyleSheet.create({
     color: '#b45309',
     paddingLeft: 8,
   },
-
-  // Next Prayer Timing Card
   prayerBanner: {
     backgroundColor: '#ea580c',
     borderRadius: 22,
@@ -464,7 +479,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 
-  // My Habits / To-Do Card
+  // My Habits Widget
   habitsCard: {
     backgroundColor: '#ffffff',
     borderRadius: 20,
@@ -479,7 +494,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   habitsTitle: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: '900',
     color: '#1b4d3e',
   },
@@ -489,15 +504,15 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 2,
   },
-  habitsProgressBadge: {
+  streaksLinkWrap: {
     backgroundColor: '#d8f3dc',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: 999,
   },
-  habitsProgressText: {
+  streaksLinkText: {
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '800',
     color: '#1b4d3e',
   },
   divider: {
@@ -506,51 +521,84 @@ const styles = StyleSheet.create({
     marginVertical: 12,
   },
   todoListWrap: {
-    gap: 10,
+    gap: 12,
   },
   todoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 4,
+    gap: 11,
+    paddingVertical: 3,
   },
   checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 7,
+    width: 26,
+    height: 26,
+    borderRadius: 8,
     borderWidth: 2,
-    borderColor: '#2d6a4f',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#ffffff',
-  },
-  checkboxDone: {
-    backgroundColor: '#2d6a4f',
   },
   checkmark: {
     color: '#ffffff',
     fontSize: 14,
     fontWeight: '900',
   },
+  partialNum: {
+    fontSize: 11,
+    fontWeight: '900',
+  },
+  todoTitleLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   todoTitle: {
     fontSize: 14.5,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#1f2937',
+    flexShrink: 1,
   },
   todoTitleDone: {
     color: '#9ca3af',
     textDecorationLine: 'line-through',
+  },
+  inlineStreak: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#d97706',
   },
   todoSubtitle: {
     fontSize: 11.5,
     color: '#9ca3af',
     marginTop: 1,
   },
+  miniCounterWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  miniCounterText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#4b5563',
+  },
+  miniPlusBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  miniPlusText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '900',
+  },
   habitsFooterRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 12,
+    marginTop: 14,
   },
   habitStreakHint: {
     fontSize: 11.5,
@@ -558,9 +606,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   addHabitCircleBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: '#2d6a4f',
     alignItems: 'center',
     justifyContent: 'center',
@@ -574,7 +622,7 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
 
-  // Today's Tasbeeh Widget (Wireframe a8d625c5.png)
+  // Tasbeeh Widget
   tasbeehWidget: {
     backgroundColor: '#ffffff',
     borderRadius: 20,
@@ -664,63 +712,5 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
     color: '#4b5563',
-  },
-
-  // Add Todo Modal
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(17,24,39,0.45)',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  modalCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 20,
-    padding: 20,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: '#1b4d3e',
-    marginBottom: 12,
-  },
-  modalInput: {
-    backgroundColor: '#f9fafb',
-    borderWidth: 1.5,
-    borderColor: '#e5e7eb',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 14,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
-  },
-  cancelBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 10,
-    backgroundColor: '#f3f4f6',
-  },
-  cancelBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#4b5563',
-  },
-  saveBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 10,
-    backgroundColor: '#2d6a4f',
-  },
-  saveBtnText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#ffffff',
   },
 });
