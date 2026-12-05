@@ -82,6 +82,8 @@ model User {
   deedarLogs      DeedarLog[]
   calendarEvents  CalendarEvent[]
   habits          Habit[]
+  ziyaratVisits   ZiyaratVisit[]
+  hostedEvents    CommunityEvent[]
 
   @@index([phoneNumber])
   @@index([role])
@@ -260,4 +262,107 @@ model HabitLog {
 
   @@unique([habitId, date])
   @@index([habitId, date])
+}
+
+model ZiyaratVisit {
+  id               String   @id @default(uuid())
+  userId           String?
+  user             User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  siteId           String
+  siteSlug         String
+  visitedDate      DateTime @db.Date
+  hijriFormatted   String
+  notes            String?  @db.Text
+  accompaniedBy    String?
+  noorPointsEarned Int      @default(50)
+  createdAt        DateTime @default(now())
+
+  @@index([userId, visitedDate])
+  @@index([siteId])
+}
+
+enum EventOccasionType {
+  DAREES
+  MAJLIS
+  WEDDING
+  MILAD
+  URUS
+  GATHERING
+}
+
+enum RsvpStatus {
+  PENDING
+  YES
+  NO
+}
+
+enum InviteChannel {
+  CARRIER_SMS
+  PERSONAL_WHATSAPP
+  CLOUD_SMS
+  CLOUD_WHATSAPP
+  SHARE_LINK
+}
+
+enum InviteDeliveryStatus {
+  NOT_SENT
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+}
+
+model CommunityEvent {
+  id            String            @id @default(uuid())
+  slug          String            @unique
+  hostId        String?
+  host          User?             @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  hostName      String
+  title         String
+  occasionType  EventOccasionType @default(DAREES)
+  notes         String?           @db.Text
+  customMessage String?           @db.Text
+
+  eventDate     DateTime          @db.Date
+  hijriYear     Int
+  hijriMonth    Int
+  hijriDay      Int
+  startTime     String
+  endTime       String?
+
+  venueAddress  String
+
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  guests        EventGuest[]
+
+  @@index([hostId, eventDate])
+  @@index([slug])
+}
+
+model EventGuest {
+  id                String               @id @default(uuid())
+  eventId           String
+  event             CommunityEvent       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  inviteToken       String               @unique
+  name              String
+  phoneRaw          String?
+  phoneNormalized   String?
+
+  channel           InviteChannel        @default(SHARE_LINK)
+  deliveryStatus    InviteDeliveryStatus @default(NOT_SENT)
+  externalMessageId String?
+  sentAt            DateTime?
+  openedAt          DateTime?
+
+  rsvpStatus        RsvpStatus           @default(PENDING)
+  respondedAt       DateTime?
+
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@unique([eventId, phoneNormalized])
+  @@index([eventId, rsvpStatus])
+  @@index([inviteToken])
 }

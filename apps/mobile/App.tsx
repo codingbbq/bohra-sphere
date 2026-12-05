@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Modal,
   SafeAreaView,
   ScrollView,
   StatusBar,
@@ -9,11 +10,26 @@ import {
   View,
 } from 'react-native';
 import {
+  CommunityEventItem,
+  CreateCommunityEventPayload,
   CreateHabitPayload,
+  CreateZiyaratVisitPayload,
+  DispatchInvitesPayload,
   getTodayIsoDate,
   HabitItem,
+  ImportGuestInput,
   SalatName,
+  WORLDWIDE_ZIYARATS,
+  ZiyaratVisitLog,
 } from '@bohra-sphere/shared-types';
+import {
+  createCommunityEventRequest,
+  deleteCommunityEventRequest,
+  dispatchEventInvitesRequest,
+  fetchCommunityEventsRequest,
+  getInitialOfflineEvents,
+  importEventGuestsRequest,
+} from './src/api/eventsApi';
 import {
   createHabitRequest,
   deleteHabitRequest,
@@ -21,6 +37,13 @@ import {
   getInitialOfflineHabits,
   logHabitDateRequest,
 } from './src/api/habitsApi';
+import {
+  createZiyaratVisitRequest,
+  deleteZiyaratVisitRequest,
+  fetchZiyaratVisitsRequest,
+  getInitialOfflineZiyaratVisits,
+} from './src/api/ziyaratApi';
+import { EventsHubModal } from './src/components/events/EventsHubModal';
 import { HabitDetailModal } from './src/components/habits/HabitDetailModal';
 import { NewHabitModal } from './src/components/habits/NewHabitModal';
 import {
@@ -31,13 +54,15 @@ import {
 import { CalendarScreen } from './src/screens/CalendarScreen';
 import { HabitsScreen } from './src/screens/HabitsScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { ZiyaratScreen } from './src/screens/ZiyaratScreen';
 
-type AppTab = 'home' | 'calendar' | 'habits' | 'tasbeeh' | 'account';
+type AppTab = 'home' | 'calendar' | 'habits' | 'ziyarat' | 'tasbeeh';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('home');
-  const [noorPoints, setNoorPoints] = useState(240);
+  const [noorPoints, setNoorPoints] = useState(390);
   const [streakDays] = useState(14);
+  const [showAccountSheet, setShowAccountSheet] = useState(false);
   const todayIso = useMemo(() => getTodayIsoDate(), []);
 
   // Tasbeeh state
@@ -55,19 +80,52 @@ export default function App() {
     string | null
   >(null);
 
+  // Ziyarat & Safar Passport state
+  const [ziyaratVisits, setZiyaratVisits] = useState<ZiyaratVisitLog[]>(() =>
+    getInitialOfflineZiyaratVisits(),
+  );
+
+  // Community Events (Madlis / Darees / Invites) state
+  const [communityEvents, setCommunityEvents] = useState<CommunityEventItem[]>(() =>
+    getInitialOfflineEvents(),
+  );
+  const [eventsSynced, setEventsSynced] = useState(false);
+  const [showEventsHub, setShowEventsHub] = useState(false);
+  const [eventsDefaultDateIso, setEventsDefaultDateIso] = useState<string | undefined>(
+    undefined,
+  );
+
   const loadHabits = useCallback(async () => {
     const res = await fetchHabitsRequest();
     setHabits(res.habits);
     setHabitsSynced(res.fromBackend);
   }, []);
 
+  const loadZiyaratVisits = useCallback(async () => {
+    const res = await fetchZiyaratVisitsRequest();
+    setZiyaratVisits(res.visits);
+  }, []);
+
+  const loadCommunityEvents = useCallback(async () => {
+    const res = await fetchCommunityEventsRequest();
+    setCommunityEvents(res.events);
+    setEventsSynced(res.fromBackend);
+  }, []);
+
   useEffect(() => {
     loadHabits();
-  }, [loadHabits]);
+    loadZiyaratVisits();
+    loadCommunityEvents();
+  }, [loadHabits, loadZiyaratVisits, loadCommunityEvents]);
 
   const activeInsightHabit = useMemo(
     () => habits.find((h) => h.id === selectedHabitIdForInsights) || null,
     [habits, selectedHabitIdForInsights],
+  );
+
+  const totalYesRsvps = useMemo(
+    () => communityEvents.reduce((sum, ev) => sum + (ev.stats?.yesCount || 0), 0),
+    [communityEvents],
   );
 
   // Prayer logs shared with Calendar screen
@@ -127,6 +185,57 @@ export default function App() {
     deleteHabitRequest(habitId);
   }, []);
 
+  const handleLogZiyaratVisit = useCallback(
+    async (payload: CreateZiyaratVisitPayload) => {
+      const created = await createZiyaratVisitRequest(payload);
+      setZiyaratVisits((prev) => [created, ...prev]);
+      setNoorPoints((np) => np + created.noorPointsEarned);
+    },
+    [],
+  );
+
+  const handleDeleteZiyaratVisit = useCallback((visitId: string) => {
+    setZiyaratVisits((prev) => prev.filter((v) => v.id !== visitId));
+    deleteZiyaratVisitRequest(visitId);
+  }, []);
+
+  const handleCreateCommunityEvent = useCallback(
+    async (payload: CreateCommunityEventPayload) => {
+      const res = await createCommunityEventRequest(payload);
+      setCommunityEvents((prev) => [res.event, ...prev]);
+      setNoorPoints((np) => np + 20);
+      return res.event;
+    },
+    [],
+  );
+
+  const handleDeleteCommunityEvent = useCallback(async (eventId: string) => {
+    setCommunityEvents((prev) => prev.filter((e) => e.id !== eventId));
+    await deleteCommunityEventRequest(eventId);
+  }, []);
+
+  const handleImportEventGuests = useCallback(
+    async (event: CommunityEventItem, guests: ImportGuestInput[]) => {
+      const updated = await importEventGuestsRequest(event, guests);
+      setCommunityEvents((prev) =>
+        prev.map((e) => (e.id === updated.id ? updated : e)),
+      );
+      return updated;
+    },
+    [],
+  );
+
+  const handleDispatchEventInvites = useCallback(
+    async (event: CommunityEventItem, payload: DispatchInvitesPayload) => {
+      const out = await dispatchEventInvitesRequest(event, payload);
+      setCommunityEvents((prev) =>
+        prev.map((e) => (e.id === out.updatedEvent.id ? out.updatedEvent : e)),
+      );
+      return out;
+    },
+    [],
+  );
+
   const handleTapTasbeeh = () => {
     setTasbeehCount((prev) => {
       const next = prev + 1;
@@ -138,14 +247,21 @@ export default function App() {
   };
 
   const isDarkTab = activeTab === 'habits';
+  const uniqueMazarsVisited = new Set(ziyaratVisits.map((v) => v.siteId)).size;
 
   return (
     <SafeAreaView
-      style={[styles.container, isDarkTab && { backgroundColor: '#0b1120' }]}
+      style={[
+        styles.container,
+        isDarkTab && { backgroundColor: '#0b1120' },
+        activeTab === 'ziyarat' && { backgroundColor: '#ffffff' },
+      ]}
     >
       <StatusBar
         barStyle={isDarkTab ? 'light-content' : 'dark-content'}
-        backgroundColor={isDarkTab ? '#0b1120' : '#f6f7f6'}
+        backgroundColor={
+          isDarkTab ? '#0b1120' : activeTab === 'ziyarat' ? '#ffffff' : '#f6f7f6'
+        }
       />
 
       {/* Main Tab Views */}
@@ -165,6 +281,13 @@ export default function App() {
             onOpenHabitInsights={(habit) => setSelectedHabitIdForInsights(habit.id)}
             onOpenTasbeehWindow={() => setShowTasbeehWindow(true)}
             onOpenCalendarTab={() => setActiveTab('calendar')}
+            hostedEventsCount={communityEvents.length}
+            totalYesRsvps={totalYesRsvps}
+            onOpenEventsHub={() => {
+              setEventsDefaultDateIso(undefined);
+              setShowEventsHub(true);
+            }}
+            onOpenAccountSheet={() => setShowAccountSheet(true)}
           />
         )}
 
@@ -172,6 +295,10 @@ export default function App() {
           <CalendarScreen
             completedSalatsByDate={completedSalatsByDate}
             onToggleSalat={handleToggleSalat}
+            onOpenEventsHub={(isoDate) => {
+              setEventsDefaultDateIso(isoDate);
+              setShowEventsHub(true);
+            }}
           />
         )}
 
@@ -187,6 +314,14 @@ export default function App() {
               handleUpdateHabitDateCount(habitId, todayIso, nextCount)
             }
             onDeleteHabit={handleDeleteHabit}
+          />
+        )}
+
+        {activeTab === 'ziyarat' && (
+          <ZiyaratScreen
+            visits={ziyaratVisits}
+            onLogVisit={handleLogZiyaratVisit}
+            onDeleteVisit={handleDeleteZiyaratVisit}
           />
         )}
 
@@ -244,49 +379,15 @@ export default function App() {
             })}
           </ScrollView>
         )}
-
-        {activeTab === 'account' && (
-          <ScrollView contentContainerStyle={styles.placeholderScroll}>
-            <Text style={styles.pageTitle}>My Account</Text>
-            <Text style={styles.pageSub}>
-              Profile, Noor Points, Safar Passport & Moula Deedar Journal.
-            </Text>
-
-            <View style={styles.starterCard}>
-              <Text style={styles.starterBigStat}>Idrish Bhai</Text>
-              <Text style={styles.starterDesc}>
-                Saifee Mahal Jamaat · Mumbai · ✨ {noorPoints} Noor Points · 🔥{' '}
-                {streakDays}-day streak
-              </Text>
-            </View>
-
-            <View style={styles.starterCard}>
-              <Text style={styles.starterBadge}>SAFAR PASSPORT & ZIYARAT</Text>
-              <Text style={styles.starterBigStat}>6 of 42 Ziyarats Visited</Text>
-              <Text style={styles.starterDesc}>
-                Raudat Tahera · Saifee Masjid · Ahmedabad Mazar-e-Qutbi · Surat
-              </Text>
-            </View>
-
-            <View style={styles.starterCard}>
-              <Text style={styles.starterBadge}>MOULA DEEDAR JOURNAL</Text>
-              <Text style={styles.starterBigStat}>12 Blessed Deedars Logged</Text>
-              <Text style={styles.starterDesc}>
-                Private timeline with voice & text memories
-              </Text>
-            </View>
-          </ScrollView>
-        )}
       </View>
 
-      {/* Screen 1: New Habit Page Modal (Wireframe 3d519e0b.png) */}
+      {/* Modals */}
       <NewHabitModal
         visible={showNewHabitModal}
         onClose={() => setShowNewHabitModal(false)}
         onSave={handleCreateHabit}
       />
 
-      {/* Screen 3: Habit Insights & Monthly Calendar Modal (Wireframe 9b919a9c.png) */}
       <HabitDetailModal
         visible={!!activeInsightHabit}
         habit={activeInsightHabit}
@@ -295,7 +396,6 @@ export default function App() {
         onDeleteHabit={handleDeleteHabit}
       />
 
-      {/* Dedicated Tasbeeh Counter Window */}
       <TasbeehCounterModal
         visible={showTasbeehWindow}
         onClose={() => setShowTasbeehWindow(false)}
@@ -309,6 +409,73 @@ export default function App() {
         onResetCount={() => setTasbeehCount(0)}
         streakDays={streakDays}
       />
+
+      <EventsHubModal
+        visible={showEventsHub}
+        events={communityEvents}
+        isSyncedWithApi={eventsSynced}
+        defaultCreateDateIso={eventsDefaultDateIso}
+        onClose={() => setShowEventsHub(false)}
+        onRefreshEvents={loadCommunityEvents}
+        onCreateEvent={handleCreateCommunityEvent}
+        onDeleteEvent={handleDeleteCommunityEvent}
+        onImportGuests={handleImportEventGuests}
+        onDispatchInvites={handleDispatchEventInvites}
+      />
+
+      {/* Account Quick Sheet */}
+      <Modal
+        visible={showAccountSheet}
+        animationType="slide"
+        onRequestClose={() => setShowAccountSheet(false)}
+      >
+        <SafeAreaView style={styles.accountModal}>
+          <View style={styles.accountHeader}>
+            <Text style={styles.pageTitle}>My Account</Text>
+            <TouchableOpacity
+              onPress={() => setShowAccountSheet(false)}
+              style={styles.closeBtn}
+            >
+              <Text style={styles.closeBtnText}>✕</Text>
+            </TouchableOpacity>
+          </View>
+          <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+            <View style={styles.starterCard}>
+              <Text style={styles.starterBigStat}>Idrish Bhai</Text>
+              <Text style={styles.starterDesc}>
+                Saifee Mahal Jamaat · Mumbai · ✨ {noorPoints} Noor Points · 🔥{' '}
+                {streakDays}-day streak
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              onPress={() => {
+                setShowAccountSheet(false);
+                setActiveTab('ziyarat');
+              }}
+              style={styles.starterCard}
+            >
+              <Text style={styles.starterBadge}>SAFAR PASSPORT</Text>
+              <Text style={styles.starterBigStat}>
+                {uniqueMazarsVisited} of {WORLDWIDE_ZIYARATS.length} Global Mazars
+                Visited ›
+              </Text>
+              <Text style={styles.starterDesc}>
+                {ziyaratVisits.length} total visits logged · Tap to view stamps &
+                badges
+              </Text>
+            </TouchableOpacity>
+
+            <View style={styles.starterCard}>
+              <Text style={styles.starterBadge}>MOULA DEEDAR JOURNAL</Text>
+              <Text style={styles.starterBigStat}>12 Blessed Deedars Logged</Text>
+              <Text style={styles.starterDesc}>
+                Private timeline with voice & text memories (Coming next)
+              </Text>
+            </View>
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
 
       {/* 5-Item Bottom Navigation Menu */}
       <View
@@ -325,8 +492,8 @@ export default function App() {
             { key: 'home', icon: '🏠', label: 'Home' },
             { key: 'calendar', icon: '📅', label: 'Calendar' },
             { key: 'habits', icon: '✅', label: 'Habits' },
+            { key: 'ziyarat', icon: '🕋', label: 'Ziyarat' },
             { key: 'tasbeeh', icon: '📿', label: 'Tasbeeh' },
-            { key: 'account', icon: '👤', label: 'Account' },
           ] as const
         ).map((tab) => {
           const isActive = activeTab === tab.key;
@@ -461,6 +628,30 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#1b4d3e',
   },
+  accountModal: {
+    flex: 1,
+    backgroundColor: '#f6f7f6',
+    padding: 20,
+  },
+  accountHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#e5e7eb',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeBtnText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#111827',
+  },
   starterCard: {
     backgroundColor: '#ffffff',
     borderRadius: 18,
@@ -490,7 +681,7 @@ const styles = StyleSheet.create({
   bottomNav: {
     flexDirection: 'row',
     backgroundColor: '#ffffff',
-    borderTopWidth: 1.5,
+    borderTopWidth: 1,
     borderTopColor: '#e5e7eb',
     position: 'absolute',
     bottom: 0,

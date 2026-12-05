@@ -6,6 +6,8 @@ import { PrayerTimesModule } from './modules/prayer-times/prayer-times.module';
 import { TasbeehModule } from './modules/tasbeeh/tasbeeh.module';
 import { CalendarModule } from './modules/calendar/calendar.module';
 import { HabitsModule } from './modules/habits/habits.module';
+import { ZiyaratModule } from './modules/ziyarat/ziyarat.module';
+import { EventsModule } from './modules/events/events.module';
 
 @Module({
   imports: [
@@ -19,6 +21,8 @@ import { HabitsModule } from './modules/habits/habits.module';
     TasbeehModule,
     CalendarModule,
     HabitsModule,
+    ZiyaratModule,
+    EventsModule,
   ],
 })
 export class AppModule {}

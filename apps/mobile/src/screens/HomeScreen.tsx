@@ -23,6 +23,10 @@ interface Props {
   onOpenHabitInsights: (habit: HabitItem) => void;
   onOpenTasbeehWindow: () => void;
   onOpenCalendarTab: () => void;
+  hostedEventsCount: number;
+  totalYesRsvps: number;
+  onOpenEventsHub: () => void;
+  onOpenAccountSheet?: () => void;
 }
 
 const WEEKLY_PAST_BARS = [0.38, 0.62, 0.28, 0.78, 0.52, 0.44];
@@ -40,6 +44,10 @@ export const HomeScreen: React.FC<Props> = ({
   onOpenHabitInsights,
   onOpenTasbeehWindow,
   onOpenCalendarTab,
+  hostedEventsCount,
+  totalYesRsvps,
+  onOpenEventsHub,
+  onOpenAccountSheet,
 }) => {
   const [showNoorTrail, setShowNoorTrail] = useState(false);
 
@@ -84,8 +92,27 @@ export const HomeScreen: React.FC<Props> = ({
             </Text>
           </View>
 
-          <View style={styles.npBadge}>
-            <Text style={styles.npBadgeText}>✨ {noorPoints} NP</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+            <View style={[styles.npBadge, { marginTop: 0 }]}>
+              <Text style={styles.npBadgeText}>✨ {noorPoints} NP</Text>
+            </View>
+            {onOpenAccountSheet && (
+              <TouchableOpacity
+                onPress={onOpenAccountSheet}
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: '#d8f3dc',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderWidth: 1.5,
+                  borderColor: '#1b4d3e',
+                }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: '900', color: '#1b4d3e' }}>IB</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
 
@@ -320,6 +347,29 @@ export const HomeScreen: React.FC<Props> = ({
               ))}
             </View>
             <Text style={styles.streakDaysLabel}>{streakDays}-day streak</Text>
+          </View>
+        </TouchableOpacity>
+
+        {/* 6. Events & Invitations Hub Card (Theris / Majlis / Weddings) */}
+        <TouchableOpacity
+          activeOpacity={0.88}
+          onPress={onOpenEventsHub}
+          style={styles.eventsHubCard}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.eventsHubTag}>
+              ✉️ EVENTS & INVITATIONS · SMS / WHATSAPP
+            </Text>
+            <Text style={styles.eventsHubTitle}>
+              Host Theris, Majlis or Wedding
+            </Text>
+            <Text style={styles.eventsHubSub}>
+              {hostedEventsCount} hosted event{hostedEventsCount === 1 ? '' : 's'} · ✅{' '}
+              {totalYesRsvps} Yes RSVP{totalYesRsvps === 1 ? '' : 's'} · Auto Map Link
+            </Text>
+          </View>
+          <View style={styles.eventsHubPill}>
+            <Text style={styles.eventsHubPillText}>Invite ›</Text>
           </View>
         </TouchableOpacity>
       </ScrollView>
@@ -712,5 +762,45 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
     color: '#4b5563',
+  },
+  eventsHubCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 2,
+    borderColor: '#2d6a4f',
+    marginTop: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  eventsHubTag: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#2d6a4f',
+    letterSpacing: 0.5,
+  },
+  eventsHubTitle: {
+    fontSize: 16.5,
+    fontWeight: '900',
+    color: '#111827',
+    marginTop: 3,
+  },
+  eventsHubSub: {
+    fontSize: 12,
+    color: '#4b5563',
+    marginTop: 4,
+    fontWeight: '600',
+  },
+  eventsHubPill: {
+    backgroundColor: '#1b4d3e',
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 999,
+  },
+  eventsHubPillText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '900',
   },
 });

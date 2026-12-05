@@ -36,7 +36,7 @@ Managed with **Turborepo** and **pnpm** workspaces (`Node >= 20`, `pnpm >= 10`).
 bohra-sphere/
 ├── apps/
 │   ├── api/             # @bohra-sphere/api          — NestJS 11 + Fastify 5 REST API (port 4000)
-│   ├── mobile/          # @bohra-sphere/mobile       — React Native 0.76 + Expo SDK 52 (iOS & Android)
+│   ├── mobile/          # @bohra-sphere/mobile       — React Native 0.88 + Expo SDK 58 (iOS, Android & Web)
 │   └── web/             # @bohra-sphere/web          — Next.js 15 App Router (Landing, Public Views & /admin, port 9000)
 ├── packages/
 │   ├── database/        # @bohra-sphere/database     — Prisma 6 schema, migrations & PostgreSQL client
@@ -65,7 +65,7 @@ bohra-sphere/
   - Database push (prototyping only): `pnpm --filter @bohra-sphere/database db:push`
 - **Installing packages**:
   - Always use `pnpm` (never `npm` or `yarn`).
-  - For **Expo / React Native** dependencies in `apps/mobile`, prefer `npx expo install <package>` inside `apps/mobile` (or verify Expo SDK 52 compatibility) so native module versions match `expo@~52.0.x` and `react-native@0.76.x`.
+  - For **Expo / React Native** dependencies in `apps/mobile`, prefer `npx expo install <package>` inside `apps/mobile` (or verify Expo SDK 58 compatibility) so native module versions match `expo@~58.1.x` and `react-native@0.88.x`.
 
 ---
 

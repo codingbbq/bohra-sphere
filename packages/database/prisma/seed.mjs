@@ -338,6 +338,46 @@ async function main() {
     console.log('✅ Seeded 4 Starter Habits with 95 days of streak & heatmap history');
   }
 
+  // 6. Seed Starter Ziyarat Safar Passport Visits
+  const existingZiyaratVisits = await prisma.ziyaratVisit.count();
+  if (existingZiyaratVisits === 0) {
+    await prisma.ziyaratVisit.createMany({
+      data: [
+        {
+          userId: demoUser.id,
+          siteId: 'ziyarat-raudat-tahera',
+          siteSlug: 'raudat-tahera-mumbai',
+          visitedDate: new Date('2026-11-18T00:00:00.000Z'),
+          hijriFormatted: '9 Jumada al-Ukhra 1448H',
+          notes: 'Blessed Maghrib & Isha Namaaz at Saifee Masjid followed by Raudat Tahera Ziyarat.',
+          accompaniedBy: 'With Family',
+          noorPointsEarned: 50,
+        },
+        {
+          userId: demoUser.id,
+          siteId: 'ziyarat-mazar-e-qutbi',
+          siteSlug: 'mazar-e-qutbi-ahmedabad',
+          visitedDate: new Date('2026-09-14T00:00:00.000Z'),
+          hijriFormatted: '3 Rabi al-Akhar 1448H',
+          notes: 'Peaceful morning Ziyarat of Syedna Qutubkhan Qutbuddin Shaheed RA.',
+          accompaniedBy: 'Safar Group',
+          noorPointsEarned: 50,
+        },
+        {
+          userId: demoUser.id,
+          siteId: 'ziyarat-mazar-e-hakimi',
+          siteSlug: 'mazar-e-hakimi-burhanpur',
+          visitedDate: new Date('2026-05-20T00:00:00.000Z'),
+          hijriFormatted: '4 Zilhajj 1447H',
+          notes: '3-day peaceful family stay at Dargah-e-Hakimi.',
+          accompaniedBy: 'Parents & Family',
+          noorPointsEarned: 50,
+        },
+      ],
+    });
+    console.log('✅ Seeded 3 Safar Passport Ziyarat visits');
+  }
+
   console.log('🎉 Database seed completed!');
 }
 

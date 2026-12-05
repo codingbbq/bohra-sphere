@@ -50,6 +50,7 @@ type CalendarSubView = 'MONTH' | 'SCHEDULE' | 'YEAR';
 interface Props {
   completedSalatsByDate: Record<string, Record<string, boolean>>;
   onToggleSalat: (isoDate: string, salat: SalatName) => void;
+  onOpenEventsHub?: (selectedIsoDate: string) => void;
 }
 
 const CARD_THEMES: Record<
@@ -97,6 +98,7 @@ const CARD_THEMES: Record<
 export const CalendarScreen: React.FC<Props> = ({
   completedSalatsByDate,
   onToggleSalat,
+  onOpenEventsHub,
 }) => {
   const todayIso = useMemo(() => getTodayIsoDate(), []);
   const initialMisri = useMemo(() => gregorianToMisri(todayIso), [todayIso]);
@@ -362,6 +364,15 @@ export const CalendarScreen: React.FC<Props> = ({
         </View>
 
         <View style={styles.rightQuickActions}>
+          {onOpenEventsHub && (
+            <TouchableOpacity
+              onPress={() => onOpenEventsHub(selectedIsoDate)}
+              style={styles.invitesBtn}
+            >
+              <Text style={styles.invitesBtnText}>✉️ Invites</Text>
+            </TouchableOpacity>
+          )}
+
           <TouchableOpacity onPress={handleJumpToday} style={styles.todayBtn}>
             <Text style={styles.todayBtnText}>Today</Text>
           </TouchableOpacity>
@@ -707,6 +718,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  invitesBtn: {
+    backgroundColor: '#1b4d3e',
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  invitesBtnText: {
+    color: '#ffffff',
+    fontSize: 11.5,
+    fontWeight: '800',
   },
   todayBtn: {
     backgroundColor: '#2563eb',
