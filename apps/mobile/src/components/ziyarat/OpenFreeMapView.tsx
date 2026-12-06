@@ -8,8 +8,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { WebView, WebViewMessageEvent } from 'react-native-webview';
+import { WebView, WebViewMessageEvent, WebViewProps } from 'react-native-webview';
 import { ZiyaratSite } from '@bohra-sphere/shared-types';
+
+const NativeWebView = WebView as unknown as React.ComponentType<
+  WebViewProps & React.RefAttributes<WebView>
+>;
 
 interface Props {
   sites: ReadonlyArray<ZiyaratSite>;
@@ -207,7 +211,7 @@ export const OpenFreeMapView: React.FC<Props> = ({
           title: 'OpenFreeMap Ziyarat Atlas',
         })
       ) : (
-        <WebView
+        <NativeWebView
           ref={webViewRef}
           originWhitelist={['*']}
           source={{ html: mapHtml }}

@@ -714,7 +714,7 @@ export const InviteContactsComposerModal: React.FC<Props> = ({
         ) : (
           <FlatList<never>
             data={[]}
-            renderItem={null}
+            renderItem={() => null}
             keyExtractor={(_item: never, i: number) => String(i)}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.messageScrollBody}

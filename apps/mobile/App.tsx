@@ -3,12 +3,12 @@ import {
   Modal,
   SafeAreaView,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import {
   CommunityEventItem,
   CreateCommunityEventPayload,
@@ -257,12 +257,7 @@ export default function App() {
         activeTab === 'ziyarat' && { backgroundColor: '#ffffff' },
       ]}
     >
-      <StatusBar
-        barStyle={isDarkTab ? 'light-content' : 'dark-content'}
-        backgroundColor={
-          isDarkTab ? '#0b1120' : activeTab === 'ziyarat' ? '#ffffff' : '#f6f7f6'
-        }
-      />
+      <StatusBar style={isDarkTab ? 'light' : 'dark'} />
 
       {/* Main Tab Views */}
       <View style={styles.body}>
