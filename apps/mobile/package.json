@@ -8,6 +8,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
+    "build:apk": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-apk.ps1",
+    "build:apk:clean": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-apk.ps1 -Clean",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

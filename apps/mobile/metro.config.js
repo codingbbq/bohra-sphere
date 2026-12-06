@@ -25,6 +25,8 @@ config.resolver.nodeModulesPaths = [
 config.resolver.unstable_enableSymlinks = true;
 config.resolver.blockList = [
   ...existingBlockList,
+  new RegExp(`^${escapePathForRegex(path.resolve(projectRoot, 'android'))}[\\\\/](build|app[\\\\/]build|\\.gradle|\\.cxx)[\\\\/].*`),
+  new RegExp(`^${escapePathForRegex(path.resolve(projectRoot, 'ios'))}[\\\\/](build|Pods)[\\\\/].*`),
   new RegExp(`^${escapePathForRegex(path.resolve(monorepoRoot, 'apps', 'web'))}[\\\\/].*`),
   new RegExp(`^${escapePathForRegex(path.resolve(monorepoRoot, 'apps', 'api'))}[\\\\/].*`),
   new RegExp(`^${escapePathForRegex(path.resolve(monorepoRoot, 'packages', 'database'))}[\\\\/].*`),

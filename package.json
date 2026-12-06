@@ -7,7 +7,8 @@
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
     "db": "pnpm --filter @bohra-sphere/database db:studio",
-    "expo": "pnpm --filter @bohra-sphere/mobile start"
+    "expo": "pnpm --filter @bohra-sphere/mobile start",
+    "apk": "pnpm --filter @bohra-sphere/mobile build:apk"
   },
   "devDependencies": {
     "prettier": "^3.5.0",
