@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   LayoutAnimation,
+  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -51,6 +52,8 @@ interface Props {
   completedSalatsByDate: Record<string, Record<string, boolean>>;
   onToggleSalat: (isoDate: string, salat: SalatName) => void;
   onOpenEventsHub?: (selectedIsoDate: string) => void;
+  onOpenLinkedTasbeeh?: (tasbeehId: string) => void;
+  onOpenZiyaratTab?: () => void;
 }
 
 const CARD_THEMES: Record<
@@ -99,7 +102,11 @@ export const CalendarScreen: React.FC<Props> = ({
   completedSalatsByDate,
   onToggleSalat,
   onOpenEventsHub,
+  onOpenLinkedTasbeeh,
+  onOpenZiyaratTab,
 }) => {
+  const [selectedMiqaatDetail, setSelectedMiqaatDetail] =
+    useState<CalendarEventItem | null>(null);
   const todayIso = useMemo(() => getTodayIsoDate(), []);
   const initialMisri = useMemo(() => gregorianToMisri(todayIso), [todayIso]);
   const initialGreg = useMemo(() => parseIsoDate(todayIso), [todayIso]);
@@ -619,9 +626,22 @@ export const CalendarScreen: React.FC<Props> = ({
           ) : (
             selectedDayEvents.map((ev) => {
               const theme = CARD_THEMES[ev.tag] || CARD_THEMES[CalendarEventTag.CUSTOM];
+              const hasRichMiqaatDetails = Boolean(
+                ev.isSystemMiqaat &&
+                  (ev.description ||
+                    ev.recommendedAmal ||
+                    ev.linkedTasbeehId ||
+                    ev.linkedZiyaratSlug),
+              );
               return (
-                <View
+                <TouchableOpacity
                   key={ev.id}
+                  activeOpacity={ev.isSystemMiqaat ? 0.85 : 1}
+                  onPress={() => {
+                    if (ev.isSystemMiqaat) {
+                      setSelectedMiqaatDetail(ev);
+                    }
+                  }}
                   style={[
                     styles.eventCard,
                     { backgroundColor: theme.bg, borderColor: theme.border },
@@ -661,13 +681,215 @@ export const CalendarScreen: React.FC<Props> = ({
                     </Text>
                   ) : null}
 
+                  {ev.description ? (
+                    <Text style={styles.eventCardNotes} numberOfLines={2}>
+                      {ev.description}
+                    </Text>
+                  ) : null}
+
+                  {ev.recommendedAmal ? (
+                    <Text
+                      style={[
+                        styles.eventCardNotes,
+                        { color: '#1b4d3e', fontWeight: '700', marginTop: 4 },
+                      ]}
+                      numberOfLines={2}
+                    >
+                      📿 Amal: {ev.recommendedAmal}
+                    </Text>
+                  ) : null}
+
                   {ev.notes ? <Text style={styles.eventCardNotes}>{ev.notes}</Text> : null}
-                </View>
+
+                  {hasRichMiqaatDetails && (
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: '800',
+                        color: '#b45309',
+                        marginTop: 6,
+                      }}
+                    >
+                      Tap for full Miqaat details & Amal ›
+                    </Text>
+                  )}
+                </TouchableOpacity>
               );
             })
           )}
         </ScrollView>
       )}
+
+      {/* Admin-Enriched Miqaat Detail Sheet */}
+      <Modal
+        visible={!!selectedMiqaatDetail}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSelectedMiqaatDetail(null)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(15,23,42,0.45)',
+            justifyContent: 'flex-end',
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: '#ffffff',
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              padding: 22,
+              maxHeight: '80%',
+            }}
+          >
+            {selectedMiqaatDetail && (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 10,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '900',
+                      color: '#b45309',
+                      letterSpacing: 0.6,
+                    }}
+                  >
+                    ★ DAWAT MIQAAT · {selectedMiqaatDetail.hijriFormatted}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => setSelectedMiqaatDetail(null)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      backgroundColor: '#f3f4f6',
+                    }}
+                  >
+                    <Text style={{ fontWeight: '800', color: '#111827' }}>✕</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <Text
+                  style={{
+                    fontSize: 20,
+                    fontWeight: '900',
+                    color: '#1b4d3e',
+                    marginBottom: 4,
+                  }}
+                >
+                  {selectedMiqaatDetail.title}
+                </Text>
+
+                {selectedMiqaatDetail.subtitle ? (
+                  <Text style={{ fontSize: 13.5, color: '#4b5563', marginBottom: 14 }}>
+                    {selectedMiqaatDetail.subtitle}
+                  </Text>
+                ) : null}
+
+                {selectedMiqaatDetail.description ? (
+                  <View
+                    style={{
+                      backgroundColor: '#f8fafc',
+                      borderRadius: 14,
+                      padding: 14,
+                      marginBottom: 12,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '800',
+                        color: '#64748b',
+                        marginBottom: 4,
+                      }}
+                    >
+                      SIGNIFICANCE & CONTEXT
+                    </Text>
+                    <Text style={{ fontSize: 13.5, color: '#1f2937', lineHeight: 20 }}>
+                      {selectedMiqaatDetail.description}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {selectedMiqaatDetail.recommendedAmal ? (
+                  <View
+                    style={{
+                      backgroundColor: '#f0fdf4',
+                      borderWidth: 1,
+                      borderColor: '#bbf7d0',
+                      borderRadius: 14,
+                      padding: 14,
+                      marginBottom: 14,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '800',
+                        color: '#166534',
+                        marginBottom: 4,
+                      }}
+                    >
+                      📿 RECOMMENDED AMAL & WAZAIF
+                    </Text>
+                    <Text style={{ fontSize: 13.5, color: '#14532d', lineHeight: 20 }}>
+                      {selectedMiqaatDetail.recommendedAmal}
+                    </Text>
+                  </View>
+                ) : null}
+
+                <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+                  {selectedMiqaatDetail.linkedTasbeehId && onOpenLinkedTasbeeh && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        const tId = selectedMiqaatDetail.linkedTasbeehId!;
+                        setSelectedMiqaatDetail(null);
+                        onOpenLinkedTasbeeh(tId);
+                      }}
+                      style={{
+                        backgroundColor: '#1b4d3e',
+                        paddingHorizontal: 16,
+                        paddingVertical: 11,
+                        borderRadius: 12,
+                      }}
+                    >
+                      <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 13 }}>
+                        📿 Open Linked Tasbeeh ›
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+
+                  {selectedMiqaatDetail.linkedZiyaratSlug && onOpenZiyaratTab && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setSelectedMiqaatDetail(null);
+                        onOpenZiyaratTab();
+                      }}
+                      style={{
+                        backgroundColor: '#fef3c7',
+                        paddingHorizontal: 16,
+                        paddingVertical: 11,
+                        borderRadius: 12,
+                      }}
+                    >
+                      <Text style={{ color: '#92400e', fontWeight: '800', fontSize: 13 }}>
+                        🕌 View Shrine in Ziyarat ›
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
 
       {/* Create Event Modal Sheet (Reference #3) */}
       <CreateEventModal

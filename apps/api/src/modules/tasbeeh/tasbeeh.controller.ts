@@ -1,7 +1,7 @@
-import { Controller, Get, Post, Body } from '@nestjs/common';
-import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { Body, Controller, Get, Post } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CompleteTasbeehDto } from './dto/tasbeeh.dto';
 import { TasbeehService } from './tasbeeh.service';
-import { TasbeehCompletionPayload } from '@bohra-sphere/shared-types';
 
 @ApiTags('Tasbeeh')
 @Controller('tasbeeh')
@@ -9,7 +9,7 @@ export class TasbeehController {
   constructor(private readonly tasbeehService: TasbeehService) {}
 
   @Get('catalog')
-  @ApiOperation({ summary: 'Get all available tasbeeh sets with occasion tags' })
+  @ApiOperation({ summary: 'Get all active tasbeeh sets with occasion tags' })
   getCatalog() {
     return this.tasbeehService.getCatalog();
   }
@@ -22,7 +22,7 @@ export class TasbeehController {
 
   @Post('complete')
   @ApiOperation({ summary: 'Log a completed tasbeeh session, update streaks and Noor Points' })
-  recordCompletion(@Body() payload: TasbeehCompletionPayload) {
+  recordCompletion(@Body() payload: CompleteTasbeehDto) {
     return this.tasbeehService.recordCompletion(payload);
   }
 }

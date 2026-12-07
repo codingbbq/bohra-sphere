@@ -9,18 +9,20 @@ import {
 
 interface Props {
   visits: ZiyaratVisitLog[];
+  sites?: ReadonlyArray<ZiyaratSite>;
   onSelectSite: (site: ZiyaratSite) => void;
   onDeleteVisit: (visitId: string) => void;
 }
 
 export const SafarPassportView: React.FC<Props> = ({
   visits,
+  sites = WORLDWIDE_ZIYARATS,
   onSelectSite,
   onDeleteVisit,
 }) => {
   const badges = useMemo(
-    () => computeZiyaratBadges(visits, WORLDWIDE_ZIYARATS),
-    [visits],
+    () => computeZiyaratBadges(visits, sites),
+    [visits, sites],
   );
 
   const uniqueVisitedIds = useMemo(
@@ -31,11 +33,11 @@ export const SafarPassportView: React.FC<Props> = ({
   const countriesCount = useMemo(() => {
     const c = new Set<string>();
     for (const v of visits) {
-      const site = WORLDWIDE_ZIYARATS.find((s) => s.id === v.siteId);
+      const site = sites.find((s) => s.id === v.siteId);
       if (site) c.add(site.country);
     }
     return c.size;
-  }, [visits]);
+  }, [visits, sites]);
 
   const totalNp = useMemo(
     () => visits.reduce((sum, v) => sum + v.noorPointsEarned, 0),
@@ -43,14 +45,13 @@ export const SafarPassportView: React.FC<Props> = ({
   );
 
   const unlockedCount = badges.filter((b) => b.unlocked).length;
-  const pct = Math.round(
-    (uniqueVisitedIds.size / WORLDWIDE_ZIYARATS.length) * 100,
-  );
+  const totalSiteCount = Math.max(1, sites.length);
+  const pct = Math.min(100, Math.round((uniqueVisitedIds.size / totalSiteCount) * 100));
 
   const handleSharePassport = async () => {
     try {
       await Share.share({
-        message: `My Bohra Sphere Safar-e-Noor Passport: ${uniqueVisitedIds.size}/${WORLDWIDE_ZIYARATS.length} Sacred Mazars visited & ${unlockedCount} Ziyarat Badges unlocked! ✨`,
+        message: `My Bohra Sphere Safar-e-Noor Passport: ${uniqueVisitedIds.size}/${sites.length} Sacred Mazars visited & ${unlockedCount} Ziyarat Badges unlocked! ✨`,
       });
     } catch {}
   };
@@ -80,7 +81,7 @@ export const SafarPassportView: React.FC<Props> = ({
           <View style={styles.pStat}>
             <Text style={styles.pStatVal}>
               {uniqueVisitedIds.size}
-              <Text style={styles.pStatSub}>/{WORLDWIDE_ZIYARATS.length}</Text>
+              <Text style={styles.pStatSub}>/{sites.length}</Text>
             </Text>
             <Text style={styles.pStatLabel}>MAZARS</Text>
           </View>
@@ -204,7 +205,9 @@ export const SafarPassportView: React.FC<Props> = ({
         </View>
       ) : (
         visits.map((visit) => {
-          const site = WORLDWIDE_ZIYARATS.find((s) => s.id === visit.siteId);
+          const site =
+            sites.find((s) => s.id === visit.siteId || s.slug === visit.siteSlug) ||
+            WORLDWIDE_ZIYARATS.find((s) => s.id === visit.siteId);
           return (
             <TouchableOpacity
               key={visit.id}

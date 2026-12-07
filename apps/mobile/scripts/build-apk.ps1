@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $mobileDir = Split-Path -Parent $PSScriptRoot
-$monorepoRoot = Resolve-Path (Join-Path $mobileDir "..\..")
+$monorepoRoot = (Resolve-Path (Join-Path $mobileDir "..\..")).Path
 
 Write-Host "`n=== Bohra Sphere Local Android APK Builder ===" -ForegroundColor Cyan
 
@@ -32,10 +32,12 @@ function Find-ModernJdk {
   )
   foreach ($parent in $parentSearchDirs) {
     if (Test-Path $parent) {
-      $matches = Get-ChildItem -Path $parent -Directory -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -match "(17|21)" } |
-        Sort-Object Name -Descending
-      foreach ($m in $matches) {
+      $jdkMatches = @(
+        Get-ChildItem -Path $parent -Directory -ErrorAction SilentlyContinue |
+          Where-Object { $_.Name -match "(17|21)" } |
+          Sort-Object Name -Descending
+      )
+      foreach ($m in $jdkMatches) {
         if (Test-Path (Join-Path $m.FullName "bin\java.exe")) {
           return $m.FullName
         }
@@ -58,90 +60,145 @@ $env:JAVA_HOME = $jdkPath
 $env:PATH = "$jdkPath\bin;$env:PATH"
 Write-Host "[1/6] Using JDK: $jdkPath" -ForegroundColor Green
 
-# 2. Locate Android SDK
+# 2. Locate Android SDK (outer @(...) preserves array even when single candidate matches)
 $sdkCandidates = @(
-  $env:ANDROID_HOME,
-  $env:ANDROID_SDK_ROOT,
-  "$env:LOCALAPPDATA\Android\Sdk",
-  "D:\Android\Sdk",
-  "C:\Android\Sdk"
-) | Where-Object { $_ -and (Test-Path $_) }
+  @(
+    $env:ANDROID_HOME,
+    $env:ANDROID_SDK_ROOT,
+    "$env:LOCALAPPDATA\Android\Sdk",
+    "D:\Android\Sdk",
+    "C:\Android\Sdk"
+  ) | Where-Object { $_ -and (Test-Path $_) }
+)
 
-if (-not $sdkCandidates -or $sdkCandidates.Count -eq 0) {
+if ($sdkCandidates.Count -eq 0) {
   Write-Host "`n[ERROR] Android SDK not found. Expected at $env:LOCALAPPDATA\Android\Sdk" -ForegroundColor Red
   exit 1
 }
 
-$sdkPath = (Resolve-Path $sdkCandidates[0]).Path
+$sdkPath = (Resolve-Path -LiteralPath $sdkCandidates[0]).Path
 $env:ANDROID_HOME = $sdkPath
 $env:ANDROID_SDK_ROOT = $sdkPath
 $env:PATH = "$sdkPath\platform-tools;$env:PATH"
 Write-Host "[2/6] Using Android SDK: $sdkPath" -ForegroundColor Green
 
-# Trust Windows Root Certificate Store (for corporate VPN / CatoNetworks SSL inspection)
+# Trust Windows / Corporate VPN Root CAs (e.g. Cato Networks Root CA) in both Node and Java/Gradle
 if (-not ($env:NODE_OPTIONS -match "--use-system-ca")) {
   $env:NODE_OPTIONS = ("$env:NODE_OPTIONS --use-system-ca").Trim()
 }
-$env:GRADLE_OPTS = "-Djavax.net.ssl.trustStoreType=WINDOWS-ROOT"
+
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+$expoCacheDir = Join-Path $mobileDir ".expo"
+New-Item -ItemType Directory -Force -Path $expoCacheDir | Out-Null
+
+# Build a merged Java cacerts keystore containing JDK default CAs + Cato/Corporate Root CAs
+$jdkCacerts = Join-Path $jdkPath "lib\security\cacerts"
+$customTrustStore = Join-Path $expoCacheDir "gradle-cacerts"
+Copy-Item -LiteralPath $jdkCacerts -Destination $customTrustStore -Force
+
+$corpCerts = @(
+  Get-ChildItem Cert:\LocalMachine\Root, Cert:\CurrentUser\Root -ErrorAction SilentlyContinue |
+    Where-Object { $_.Subject -match "Cato|Zscaler|Netskope|Fortinet|Palo Alto" } |
+    Group-Object Thumbprint |
+    ForEach-Object { $_.Group[0] }
+)
+$keytoolExe = Join-Path $jdkPath "bin\keytool.exe"
+foreach ($cert in $corpCerts) {
+  $cerFile = Join-Path $expoCacheDir "corp-$($cert.Thumbprint).cer"
+  [System.IO.File]::WriteAllBytes($cerFile, $cert.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Cert))
+  $ErrorActionPreference = "Continue"
+  & $keytoolExe -importcert -noprompt -trustcacerts -alias "corp-$($cert.Thumbprint)" -file $cerFile -keystore $customTrustStore -storepass changeit 2>&1 | Out-Null
+  $ErrorActionPreference = "Stop"
+}
+
+$trustStoreJvmPath = $customTrustStore.Replace("\", "/")
+$env:GRADLE_OPTS = "-Djavax.net.ssl.trustStore=$trustStoreJvmPath -Djavax.net.ssl.trustStorePassword=changeit"
+if ($corpCerts.Count -gt 0) {
+  Write-Host "      Imported $($corpCerts.Count) corporate SSL root CA(s) (e.g. Cato Networks) into Gradle truststore" -ForegroundColor DarkGray
+}
 
 # 3. Build @bohra-sphere/shared-types so compiled dist/ is up to date
 Write-Host "[3/6] Building @bohra-sphere/shared-types..." -ForegroundColor Cyan
 Push-Location $monorepoRoot
 try {
-  pnpm --filter @bohra-sphere/shared-types build
+  $ErrorActionPreference = "Continue"
+  & pnpm.cmd --filter "@bohra-sphere/shared-types" build
   if ($LASTEXITCODE -ne 0) { throw "Failed to build @bohra-sphere/shared-types" }
 } finally {
+  $ErrorActionPreference = "Stop"
   Pop-Location
 }
 
 # 4. Run Expo Prebuild if android/ does not exist yet (or -Clean requested)
 $androidDir = Join-Path $mobileDir "android"
 $gradlewBat = Join-Path $androidDir "gradlew.bat"
+$savedKeystore = Join-Path $expoCacheDir "persistent-debug.keystore"
+$appKeystore = Join-Path $androidDir "app\debug.keystore"
 
 Push-Location $mobileDir
 try {
+  if ($Clean -and (Test-Path $appKeystore) -and -not (Test-Path $savedKeystore)) {
+    Copy-Item -LiteralPath $appKeystore -Destination $savedKeystore -Force
+  }
+
   if ($Clean -or -not (Test-Path $gradlewBat)) {
     Write-Host "[4/6] Generating native Android project (expo prebuild)..." -ForegroundColor Cyan
+    $ErrorActionPreference = "Continue"
     if ($Clean) {
-      npx expo prebuild --platform android --clean --no-install
+      & npx.cmd expo prebuild --platform android --clean --no-install
     } else {
-      npx expo prebuild --platform android --no-install
+      & npx.cmd expo prebuild --platform android --no-install
     }
-    if ($LASTEXITCODE -ne 0) { throw "expo prebuild failed" }
+    $prebuildExit = $LASTEXITCODE
+    $ErrorActionPreference = "Stop"
+    if ($prebuildExit -ne 0) { throw "expo prebuild failed with exit code $prebuildExit" }
   } else {
     Write-Host "[4/6] Reusing existing android/ directory (pass -Clean to regenerate)" -ForegroundColor DarkGray
   }
 
-  # Write android/local.properties with escaped Windows SDK path
-  $escapedSdk = $sdkPath.Replace("\", "\\").Replace(":", "\:")
-  Set-Content -Path (Join-Path $androidDir "local.properties") -Value "sdk.dir=$escapedSdk" -Encoding ASCII
+  # Keep signing keystore identical across -Clean rebuilds so APK updates install in-place
+  if ((Test-Path $savedKeystore) -and (Test-Path (Join-Path $androidDir "app"))) {
+    Copy-Item -LiteralPath $savedKeystore -Destination $appKeystore -Force
+  } elseif (Test-Path $appKeystore) {
+    Copy-Item -LiteralPath $appKeystore -Destination $savedKeystore -Force
+  }
 
-  # Ensure gradle.properties trusts Windows Root CA inside the Gradle Daemon & has sufficient heap
+  # Write android/local.properties with escaped Windows SDK path (UTF-8 without BOM)
+  $escapedSdk = $sdkPath.Replace("\", "\\").Replace(":", "\:")
+  [System.IO.File]::WriteAllText((Join-Path $androidDir "local.properties"), "sdk.dir=$escapedSdk`n", $utf8NoBom)
+
+  # Ensure gradle.properties uses merged SSL truststore inside Gradle Daemon, sufficient heap, & arm64-v8a
   $gradlePropsPath = Join-Path $androidDir "gradle.properties"
   if (Test-Path $gradlePropsPath) {
-    $propsContent = Get-Content -Path $gradlePropsPath -Raw
-    if ($propsContent -notmatch "trustStoreType=WINDOWS-ROOT") {
-      if ($propsContent -match "org\.gradle\.jvmargs=(.*)") {
-        $propsContent = $propsContent -replace "org\.gradle\.jvmargs=(.*)", 'org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m -Djavax.net.ssl.trustStoreType=WINDOWS-ROOT'
-      } else {
-        $propsContent += "`norg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m -Djavax.net.ssl.trustStoreType=WINDOWS-ROOT`n"
-      }
-      Set-Content -Path $gradlePropsPath -Value $propsContent -Encoding UTF8
+    $propsContent = [System.IO.File]::ReadAllText($gradlePropsPath)
+    $desiredJvmArgs = "org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m -Djavax.net.ssl.trustStore=$trustStoreJvmPath -Djavax.net.ssl.trustStorePassword=changeit"
+    if ($propsContent -match "org\.gradle\.jvmargs=.*") {
+      $propsContent = $propsContent -replace "org\.gradle\.jvmargs=.*", $desiredJvmArgs
+    } else {
+      $propsContent += "`n$desiredJvmArgs`n"
     }
+    if (-not $AllArchs -and ($propsContent -match "reactNativeArchitectures=")) {
+      $propsContent = $propsContent -replace "reactNativeArchitectures=.*", "reactNativeArchitectures=arm64-v8a"
+    }
+    [System.IO.File]::WriteAllText($gradlePropsPath, $propsContent, $utf8NoBom)
   }
 
   # 5. Compile Release APK via Gradle
   Write-Host "[5/6] Compiling standalone Release APK with Gradle (first run downloads Gradle & NDK, takes ~5-10 mins)..." -ForegroundColor Cyan
   Push-Location $androidDir
   try {
+    $ErrorActionPreference = "Continue"
     if ($AllArchs) {
-      .\gradlew.bat assembleRelease
+      & .\gradlew.bat assembleRelease
     } else {
       # Build arm64-v8a (all modern Android phones) for 3x faster local builds & smaller APK
-      .\gradlew.bat assembleRelease "-PreactNativeArchitectures=arm64-v8a"
+      & .\gradlew.bat assembleRelease "-PreactNativeArchitectures=arm64-v8a"
     }
-    if ($LASTEXITCODE -ne 0) { throw "Gradle assembleRelease failed" }
+    $gradleExit = $LASTEXITCODE
+    $ErrorActionPreference = "Stop"
+    if ($gradleExit -ne 0) { throw "Gradle assembleRelease failed with exit code $gradleExit" }
   } finally {
+    $ErrorActionPreference = "Stop"
     Pop-Location
   }
 

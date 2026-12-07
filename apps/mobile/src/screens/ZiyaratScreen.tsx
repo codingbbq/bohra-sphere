@@ -25,6 +25,7 @@ import { SafarPassportView } from '../components/ziyarat/SafarPassportView';
 import { ZiyaratDetailModal } from '../components/ziyarat/ZiyaratDetailModal';
 
 interface Props {
+  sites?: ReadonlyArray<ZiyaratSite>;
   visits: ZiyaratVisitLog[];
   onLogVisit: (payload: CreateZiyaratVisitPayload) => Promise<void>;
   onDeleteVisit: (visitId: string) => void;
@@ -33,6 +34,7 @@ interface Props {
 type ZiyaratMode = 'EXPLORE' | 'MAP' | 'PASSPORT';
 
 export const ZiyaratScreen: React.FC<Props> = ({
+  sites = WORLDWIDE_ZIYARATS,
   visits,
   onLogVisit,
   onDeleteVisit,
@@ -50,16 +52,16 @@ export const ZiyaratScreen: React.FC<Props> = ({
     [visits],
   );
 
-  // Next 5 Upcoming Urus across all worldwide Ziyarat sites
+  // Next 5 Upcoming Urus across all active Ziyarat sites
   const upcomingFiveUrus = useMemo(
-    () => getUpcomingZiyaratUrusList(WORLDWIDE_ZIYARATS, 5, todayIso),
-    [todayIso],
+    () => getUpcomingZiyaratUrusList(sites, 5, todayIso),
+    [sites, todayIso],
   );
 
   // Filtered Ziyarats for Airbnb Listing Feed & OpenFreeMap
   const filteredSites = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return WORLDWIDE_ZIYARATS.filter((site) => {
+    return sites.filter((site) => {
       if (selectedRegion !== 'ALL' && site.region !== selectedRegion) {
         return false;
       }
@@ -72,7 +74,7 @@ export const ZiyaratScreen: React.FC<Props> = ({
         site.personalities.some((p) => p.toLowerCase().includes(q))
       );
     });
-  }, [selectedRegion, searchQuery]);
+  }, [sites, selectedRegion, searchQuery]);
 
   const toggleWishlist = (siteId: string) => {
     try {
@@ -122,7 +124,7 @@ export const ZiyaratScreen: React.FC<Props> = ({
           >
             {mode === 'PASSPORT'
               ? 'Explore'
-              : `${visitedSiteIds.size}/${WORLDWIDE_ZIYARATS.length}`}
+              : `${visitedSiteIds.size}/${sites.length}`}
           </Text>
         </TouchableOpacity>
       </View>
@@ -163,6 +165,7 @@ export const ZiyaratScreen: React.FC<Props> = ({
       {mode === 'PASSPORT' ? (
         <SafarPassportView
           visits={visits}
+          sites={sites}
           onSelectSite={(site) => setActiveSite(site)}
           onDeleteVisit={onDeleteVisit}
         />

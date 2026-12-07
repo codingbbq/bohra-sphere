@@ -1,27 +1,111 @@
 import { createRequire } from 'node:module';
+import { randomBytes, scryptSync } from 'node:crypto';
 const require = createRequire(import.meta.url);
 
 const { PrismaClient } = require('@prisma/client');
-const { SYSTEM_MIQAATS, gregorianToMisri } = require('../../shared-types/dist/index.js');
+const {
+  SYSTEM_MIQAATS,
+  DEFAULT_FEATURE_FLAGS,
+  WORLDWIDE_ZIYARATS,
+  gregorianToMisri,
+} = require('../../shared-types/dist/index.js');
+
+function hashAdminPassword(password) {
+  const salt = randomBytes(16).toString('hex');
+  const derived = scryptSync(password, salt, 64).toString('hex');
+  return `scrypt:${salt}:${derived}`;
+}
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log('🌱 Seeding Bohra Sphere PostgreSQL database...');
 
-  // 1. Seed System Miqaats
+  // 0. Seed Initial Super Admin & Feature Flags
+  const seedEmail = (process.env.ADMIN_SEED_EMAIL || 'admin@bohrasphere.com').trim().toLowerCase();
+  const seedPassword = process.env.ADMIN_SEED_PASSWORD || 'ChangeMe123!';
+  const seedName = process.env.ADMIN_SEED_NAME || 'Bohra Sphere Super Admin';
+
+  await prisma.adminAccount.upsert({
+    where: { email: seedEmail },
+    update: {},
+    create: {
+      email: seedEmail,
+      passwordHash: hashAdminPassword(seedPassword),
+      displayName: seedName,
+      role: 'SUPER_ADMIN',
+      isActive: true,
+    },
+  });
+  console.log(`✅ Ensured Super Admin account (${seedEmail})`);
+
+  for (const flag of DEFAULT_FEATURE_FLAGS) {
+    await prisma.featureFlag.upsert({
+      where: { key: flag.key },
+      update: {
+        label: flag.label,
+        hasBottomTab: flag.hasBottomTab,
+        sortOrder: flag.sortOrder,
+      },
+      create: {
+        key: flag.key,
+        label: flag.label,
+        description: flag.description,
+        zone: flag.zone,
+        state: flag.state,
+        showOnHome: flag.showOnHome,
+        hasBottomTab: flag.hasBottomTab,
+        maintenanceMessage: flag.maintenanceMessage ?? null,
+        sortOrder: flag.sortOrder,
+      },
+    });
+  }
+  console.log(`✅ Upserted ${DEFAULT_FEATURE_FLAGS.length} Feature Flags`);
+
+  // 0b. Seed Worldwide Ziyarat Sites
+  for (let idx = 0; idx < WORLDWIDE_ZIYARATS.length; idx++) {
+    const site = WORLDWIDE_ZIYARATS[idx];
+    await prisma.ziyaratSiteRecord.upsert({
+      where: { slug: site.slug },
+      update: {},
+      create: {
+        id: site.id,
+        slug: site.slug,
+        name: site.name,
+        subtitle: site.subtitle,
+        personalities: [...site.personalities],
+        region: site.region,
+        city: site.city,
+        stateOrProvince: site.stateOrProvince,
+        country: site.country,
+        latitude: site.latitude,
+        longitude: site.longitude,
+        geofenceRadiusMeters: site.geofenceRadiusMeters ?? 200,
+        urusHijriMonth: site.urusHijriMonth,
+        urusHijriDay: site.urusHijriDay,
+        urusTitle: site.urusTitle,
+        syncUrusToCalendar: true,
+        heroImages: [...site.heroImages],
+        accentColor: site.accentColor,
+        architecturalNote: site.architecturalNote,
+        history: site.history,
+        didYouKnow: [...site.didYouKnow],
+        amenities: [...site.amenities],
+        visitingHours: site.visitingHours,
+        noorPointsReward: site.noorPointsReward,
+        isFeatured: Boolean(site.isFeatured),
+        isActive: true,
+        sortOrder: idx + 1,
+      },
+    });
+  }
+  console.log(`✅ Upserted ${WORLDWIDE_ZIYARATS.length} Worldwide Ziyarat sites`);
+
+  // 1. Seed System Miqaats (preserve admin edits on update)
   for (const miqaat of SYSTEM_MIQAATS) {
     await prisma.systemMiqaat.upsert({
       where: { slug: miqaat.slug },
-      update: {
-        hijriMonth: miqaat.hijriMonth,
-        hijriDay: miqaat.hijriDay,
-        title: miqaat.title,
-        subtitle: miqaat.subtitle ?? null,
-        category: miqaat.category,
-        importance: miqaat.importance,
-        isActive: true,
-      },
+      update: {},
       create: {
         slug: miqaat.slug,
         hijriMonth: miqaat.hijriMonth,
@@ -86,20 +170,60 @@ async function main() {
     console.log('✅ Seeded initial TasbeehCatalog');
   }
 
-  // 3. Seed Qaiyaam Sharif Record if empty
+  // 3. Seed Qaiyaam Sharif Record & Noor Trail if empty
   const existingQaiyaam = await prisma.qaiyaamRecord.count();
   if (existingQaiyaam === 0) {
-    await prisma.qaiyaamRecord.create({
-      data: {
-        currentCity: 'Mumbai',
-        country: 'India',
-        arrivedDate: new Date('2026-11-28T00:00:00.000Z'),
-        verifiedByAdmin: true,
-        upcomingSchedule: 'Saifee Masjid Waaz & Deedar Mubarak',
-        isCurrent: true,
-      },
+    await prisma.qaiyaamRecord.createMany({
+      data: [
+        {
+          currentCity: 'Mumbai',
+          country: 'India',
+          arrivedDate: new Date('2026-11-28T00:00:00.000Z'),
+          programSubtitle: 'Saifee Masjid Waaz Mubarak programme',
+          verifiedByAdmin: true,
+          upcomingSchedule: 'Next: Waaz Mubarak · Saifee Masjid, 6:00 PM',
+          isCurrent: true,
+          status: 'PUBLISHED',
+        },
+        {
+          currentCity: 'Karachi',
+          country: 'Pakistan',
+          arrivedDate: new Date('2026-11-03T00:00:00.000Z'),
+          programSubtitle: '3 Nov – 18 Nov 2026 · Milad Mehfil',
+          verifiedByAdmin: true,
+          isCurrent: false,
+          status: 'PUBLISHED',
+        },
+        {
+          currentCity: 'Colombo',
+          country: 'Sri Lanka',
+          arrivedDate: new Date('2026-10-19T00:00:00.000Z'),
+          programSubtitle: '19 Oct – 1 Nov 2026 · Community visit',
+          verifiedByAdmin: true,
+          isCurrent: false,
+          status: 'PUBLISHED',
+        },
+        {
+          currentCity: 'Dar es Salaam',
+          country: 'Tanzania',
+          arrivedDate: new Date('2026-09-28T00:00:00.000Z'),
+          programSubtitle: '28 Sep – 17 Oct 2026 · Waaz Mubarak programme',
+          verifiedByAdmin: true,
+          isCurrent: false,
+          status: 'PUBLISHED',
+        },
+        {
+          currentCity: 'Surat',
+          country: 'India',
+          arrivedDate: new Date('2026-09-05T00:00:00.000Z'),
+          programSubtitle: '5 Sep – 26 Sep 2026 · Aljamea-tus-Saifiyah',
+          verifiedByAdmin: true,
+          isCurrent: false,
+          status: 'PUBLISHED',
+        },
+      ],
     });
-    console.log('✅ Seeded QaiyaamRecord');
+    console.log('✅ Seeded QaiyaamRecord & Noor Trail history');
   }
 
   // 4. Seed Demo User & Sample Calendar Events (Waras, Birthday, Majlis, Anniversary)

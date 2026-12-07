@@ -55,6 +55,73 @@ enum RecurrenceType {
   MONTHLY
 }
 
+enum AdminRoleType {
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum FeatureFlagStateType {
+  ENABLED
+  ADMIN_PREVIEW
+  DISABLED
+}
+
+enum QaiyaamStatusType {
+  PUBLISHED
+  PENDING_APPROVAL
+  REJECTED
+}
+
+model AdminAccount {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  passwordHash String
+  displayName  String
+  role         AdminRoleType @default(ADMIN)
+  isActive     Boolean       @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([email])
+  @@index([role, isActive])
+}
+
+model FeatureFlag {
+  id                 String               @id @default(uuid())
+  key                String               @unique
+  label              String
+  description        String               @db.Text
+  zone               String               @default("NEUTRAL")
+  state              FeatureFlagStateType @default(ENABLED)
+  showOnHome         Boolean              @default(true)
+  hasBottomTab       Boolean              @default(false)
+  maintenanceMessage String?              @db.Text
+  sortOrder          Int                  @default(0)
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  @@index([sortOrder])
+}
+
+model AdminAuditLog {
+  id             String   @id @default(uuid())
+  adminId        String?
+  adminEmail     String
+  adminRole      String
+  action         String
+  entityType     String
+  entityId       String?
+  summary        String
+  beforeSnapshot Json?
+  afterSnapshot  Json?
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([adminEmail])
+}
+
 model User {
   id              String           @id @default(uuid())
   phoneNumber     String           @unique
@@ -125,10 +192,14 @@ model TasbeehCatalog {
   occasion         TasbeehOccasion @default(GENERAL)
   estimatedSeconds Int             @default(300)
   isFeatured       Boolean         @default(false)
+  isActive         Boolean         @default(true)
+  sortOrder        Int             @default(0)
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
   sessions         TasbeehSession[]
+
+  @@index([isActive, sortOrder])
 }
 
 model TasbeehSession {
@@ -173,33 +244,84 @@ model DeedarLog {
 }
 
 model QaiyaamRecord {
-  id               String   @id @default(uuid())
-  currentCity      String
-  country          String
-  arrivedDate      DateTime
-  verifiedByAdmin  Boolean  @default(true)
-  upcomingSchedule String?  @db.Text
-  isCurrent        Boolean  @default(true)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id                 String            @id @default(uuid())
+  currentCity        String
+  country            String
+  arrivedDate        DateTime
+  programSubtitle    String?
+  verifiedByAdmin    Boolean           @default(true)
+  upcomingSchedule   String?           @db.Text
+  isCurrent          Boolean           @default(true)
+  status             QaiyaamStatusType @default(PUBLISHED)
+  submittedByAdminId String?
+  submittedByEmail   String?
+  approvedByAdminId  String?
+  approvedByEmail    String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
 
   @@index([isCurrent])
+  @@index([status, arrivedDate])
 }
 
 model SystemMiqaat {
-  id          String   @id @default(uuid())
-  slug        String   @unique
-  hijriMonth  Int      // 1..12
-  hijriDay    Int      // 1..30
-  title       String
-  subtitle    String?
-  category    String   // MILAD | URUS | EID | ASHARA | MIQAAT | AYYAM
-  importance  String   @default("SIGNIFICANT") // MAJOR | SIGNIFICANT | OBSERVANCE
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                    String    @id @default(uuid())
+  slug                  String    @unique
+  hijriYear             Int?      // null = recurring yearly; set = specific Misri year
+  hijriMonth            Int       // 1..12
+  hijriDay              Int       // 1..30
+  overrideGregorianDate DateTime? @db.Date
+  title                 String
+  subtitle              String?
+  category              String    // MILAD | URUS | EID | ASHARA | MIQAAT | AYYAM
+  importance            String    @default("SIGNIFICANT") // MAJOR | SIGNIFICANT | OBSERVANCE
+  description           String?   @db.Text
+  recommendedAmal       String?   @db.Text
+  linkedTasbeehId       String?
+  linkedZiyaratSlug     String?
+  adminPrepNotes        String?   @db.Text
+  sourceZiyaratSlug     String?
+  isActive              Boolean   @default(true)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
   @@index([hijriMonth, hijriDay])
+  @@index([isActive, hijriMonth, hijriDay])
+}
+
+model ZiyaratSiteRecord {
+  id                   String   @id @default(uuid())
+  slug                 String   @unique
+  name                 String
+  subtitle             String
+  personalities        String[]
+  region               String
+  city                 String
+  stateOrProvince      String
+  country              String
+  latitude             Float
+  longitude            Float
+  geofenceRadiusMeters Int      @default(200)
+  urusHijriMonth       Int
+  urusHijriDay         Int
+  urusTitle            String
+  syncUrusToCalendar   Boolean  @default(true)
+  heroImages           String[]
+  accentColor          String   @default("#1b4d3e")
+  architecturalNote    String   @db.Text
+  history              String   @db.Text
+  didYouKnow           String[]
+  amenities            String[]
+  visitingHours        String
+  noorPointsReward     Int      @default(50)
+  isFeatured           Boolean  @default(false)
+  isActive             Boolean  @default(true)
+  sortOrder            Int      @default(0)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([region, isActive])
+  @@index([sortOrder])
 }
 
 model CalendarEvent {

@@ -3,10 +3,13 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import * as Haptics from 'expo-haptics';
 import {
   calculateFatemiTimings,
+  ClientResolvedModuleFlag,
   computeHabitInsights,
+  FeatureModuleKey,
   getTodayIsoDate,
   gregorianToMisri,
   HabitItem,
+  PublicQaiyaamOverview,
 } from '@bohra-sphere/shared-types';
 import { NoorTrailModal } from '../components/home/NoorTrailModal';
 import { TasbeehPreset } from '../components/home/TasbeehCounterModal';
@@ -17,6 +20,9 @@ interface Props {
   activeTasbeeh: TasbeehPreset;
   streakDays: number;
   habits: HabitItem[];
+  moduleFlags?: Record<FeatureModuleKey, ClientResolvedModuleFlag>;
+  isAdminPreviewMode?: boolean;
+  qaiyaam?: PublicQaiyaamOverview;
   onUpdateHabitTodayCount: (habitId: string, nextCount: number) => void;
   onOpenNewHabitModal: () => void;
   onOpenHabitsTrackerTab: () => void;
@@ -38,6 +44,9 @@ export const HomeScreen: React.FC<Props> = ({
   activeTasbeeh,
   streakDays,
   habits,
+  moduleFlags,
+  isAdminPreviewMode = false,
+  qaiyaam,
   onUpdateHabitTodayCount,
   onOpenNewHabitModal,
   onOpenHabitsTrackerTab,
@@ -50,6 +59,16 @@ export const HomeScreen: React.FC<Props> = ({
   onOpenAccountSheet,
 }) => {
   const [showNoorTrail, setShowNoorTrail] = useState(false);
+
+  const showHomeCard = (key: FeatureModuleKey) =>
+    moduleFlags ? moduleFlags[key]?.showOnHome !== false : true;
+
+  const activeNotices = useMemo(() => {
+    if (!moduleFlags) return [];
+    return Object.values(moduleFlags).filter(
+      (m) => m.maintenanceMessage && m.maintenanceMessage.trim().length > 0,
+    );
+  }, [moduleFlags]);
 
   const todayIso = useMemo(() => getTodayIsoDate(), []);
   const todayMisri = useMemo(() => gregorianToMisri(todayIso), [todayIso]);
@@ -116,49 +135,97 @@ export const HomeScreen: React.FC<Props> = ({
           </View>
         </View>
 
-        {/* 2. Qaiyaam Sharif Card */}
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => setShowNoorTrail(true)}
-          style={styles.qaiyaamCard}
-        >
-          <View style={{ flex: 1 }}>
-            <View style={styles.qaiyaamTopLine}>
-              <Text style={styles.qaiyaamCrescent}>🌙</Text>
-              <Text style={styles.qaiyaamTag}>Qaiyaam Sharif</Text>
-            </View>
-            <Text style={styles.qaiyaamCityTitle}>
-              Aqa Moula TUS is currently in Mumbai
-            </Text>
-            <Text style={styles.qaiyaamNextText}>
-              Next: Waaz Mubarak · Saifee Masjid, 6:00 PM
+        {isAdminPreviewMode && (
+          <View
+            style={{
+              backgroundColor: '#fef3c7',
+              borderWidth: 1.5,
+              borderColor: '#f59e0b',
+              borderRadius: 12,
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              marginBottom: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#92400e' }}>
+              🛡️ ADMIN PREVIEW ACTIVE · Showing staged preview modules
             </Text>
           </View>
-          <Text style={styles.qaiyaamChevron}>›</Text>
-        </TouchableOpacity>
+        )}
+
+        {activeNotices.map((notice) => (
+          <View
+            key={notice.key}
+            style={{
+              backgroundColor: '#fffbeb',
+              borderWidth: 1,
+              borderColor: '#fcd34d',
+              borderRadius: 12,
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              marginBottom: 10,
+            }}
+          >
+            <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#92400e' }}>
+              📢 {notice.label}: {notice.maintenanceMessage}
+            </Text>
+          </View>
+        ))}
+
+        {/* 2. Qaiyaam Sharif Card */}
+        {showHomeCard('qaiyaam_sharif') && (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => setShowNoorTrail(true)}
+            style={styles.qaiyaamCard}
+          >
+            <View style={{ flex: 1 }}>
+              <View style={styles.qaiyaamTopLine}>
+                <Text style={styles.qaiyaamCrescent}>🌙</Text>
+                <Text style={styles.qaiyaamTag}>Qaiyaam Sharif</Text>
+              </View>
+              <Text style={styles.qaiyaamCityTitle}>
+                Aqa Moula TUS is currently in{' '}
+                {qaiyaam?.current.currentCity || 'Mumbai'}
+              </Text>
+              <Text style={styles.qaiyaamNextText}>
+                {qaiyaam?.current.upcomingSchedule ||
+                  qaiyaam?.current.programSubtitle ||
+                  'Next: Waaz Mubarak · Saifee Masjid, 6:00 PM'}
+              </Text>
+            </View>
+            <Text style={styles.qaiyaamChevron}>›</Text>
+          </TouchableOpacity>
+        )}
 
         {/* 3. Next Prayer Timing Banner */}
-        <TouchableOpacity
-          activeOpacity={0.88}
-          onPress={onOpenCalendarTab}
-          style={styles.prayerBanner}
-        >
-          <View style={{ flex: 1 }}>
-            <View style={styles.prayerPill}>
-              <Text style={styles.prayerPillText}>NEXT NAMAAZ · MUMBAI</Text>
+        {showHomeCard('prayer_times') && (
+          <TouchableOpacity
+            activeOpacity={0.88}
+            onPress={onOpenCalendarTab}
+            style={styles.prayerBanner}
+          >
+            <View style={{ flex: 1 }}>
+              <View style={styles.prayerPill}>
+                <Text style={styles.prayerPillText}>NEXT NAMAAZ · MUMBAI</Text>
+              </View>
+              <Text style={styles.prayerLabel}>{salat.nextSalat.label}</Text>
+              <Text style={styles.prayerClock}>{salat.nextSalat.time12h}</Text>
+              <Text style={styles.prayerCountdown}>{countdownFormatted}</Text>
             </View>
-            <Text style={styles.prayerLabel}>{salat.nextSalat.label}</Text>
-            <Text style={styles.prayerClock}>{salat.nextSalat.time12h}</Text>
-            <Text style={styles.prayerCountdown}>{countdownFormatted}</Text>
-          </View>
 
-          <View style={styles.prayerArtworkCircle}>
-            <Text style={styles.prayerArtworkEmoji}>🕌</Text>
-            <Text style={styles.prayerViewAll}>All Times ›</Text>
-          </View>
-        </TouchableOpacity>
+            <View style={styles.prayerArtworkCircle}>
+              <Text style={styles.prayerArtworkEmoji}>🕌</Text>
+              <Text style={styles.prayerViewAll}>All Times ›</Text>
+            </View>
+          </TouchableOpacity>
+        )}
 
         {/* 4. My Habits / To-Do Widget (Connected to Full Habits Module!) */}
+        {showHomeCard('habits') && (
         <View style={styles.habitsCard}>
           <TouchableOpacity
             activeOpacity={0.75}
@@ -293,8 +360,10 @@ export const HomeScreen: React.FC<Props> = ({
             </TouchableOpacity>
           </View>
         </View>
+        )}
 
         {/* 5. Today's Tasbeeh Counter Widget */}
+        {showHomeCard('tasbeeh') && (
         <TouchableOpacity
           activeOpacity={0.88}
           onPress={onOpenTasbeehWindow}
@@ -349,8 +418,10 @@ export const HomeScreen: React.FC<Props> = ({
             <Text style={styles.streakDaysLabel}>{streakDays}-day streak</Text>
           </View>
         </TouchableOpacity>
+        )}
 
         {/* 6. Events & Invitations Hub Card (Theris / Majlis / Weddings) */}
+        {showHomeCard('events_invites') && (
         <TouchableOpacity
           activeOpacity={0.88}
           onPress={onOpenEventsHub}
@@ -372,11 +443,57 @@ export const HomeScreen: React.FC<Props> = ({
             <Text style={styles.eventsHubPillText}>Invite ›</Text>
           </View>
         </TouchableOpacity>
+        )}
+
+        {/* Optional Staged / Preview Module Cards controlled via Feature Flags */}
+        {showHomeCard('dua_adrift') && (
+          <View
+            style={[
+              styles.eventsHubCard,
+              { backgroundColor: '#0e7490', borderColor: '#155e75', marginTop: 12 },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.eventsHubTag, { color: '#cffafe' }]}>
+                🌊 DUA DARIYA · {moduleFlags?.dua_adrift?.isPreview ? 'ADMIN PREVIEW' : 'LIVE'}
+              </Text>
+              <Text style={[styles.eventsHubTitle, { color: '#ffffff' }]}>
+                Anonymous Message in a Bottle
+              </Text>
+              <Text style={[styles.eventsHubSub, { color: '#e0f2fe' }]}>
+                Cast anonymous duas across the global community ocean.
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {showHomeCard('deedar_journal') && (
+          <View
+            style={[
+              styles.eventsHubCard,
+              { backgroundColor: '#1b4d3e', borderColor: '#14532d', marginTop: 12 },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.eventsHubTag, { color: '#d8f3dc' }]}>
+                📖 DEEDAR JOURNAL ·{' '}
+                {moduleFlags?.deedar_journal?.isPreview ? 'ADMIN PREVIEW' : 'LIVE'}
+              </Text>
+              <Text style={[styles.eventsHubTitle, { color: '#ffffff' }]}>
+                Private Moula Deedar Timeline
+              </Text>
+              <Text style={[styles.eventsHubSub, { color: '#bbf7d0' }]}>
+                Strictly private spiritual reflections & anniversary reminders.
+              </Text>
+            </View>
+          </View>
+        )}
       </ScrollView>
 
       <NoorTrailModal
         visible={showNoorTrail}
         onClose={() => setShowNoorTrail(false)}
+        qaiyaam={qaiyaam}
       />
     </View>
   );

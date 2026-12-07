@@ -12,6 +12,10 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   private _client?: PrismaClient;
   private isConnected = false;
 
+  get connected(): boolean {
+    return this.isConnected;
+  }
+
   get client(): PrismaClient {
     if (!this._client) {
       this._client = getPrisma();

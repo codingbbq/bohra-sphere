@@ -41,6 +41,10 @@ export interface ZiyaratSite {
   visitingHours: string;
   noorPointsReward: number;
   isFeatured?: boolean;
+  isActive?: boolean;
+  geofenceRadiusMeters?: number;
+  syncUrusToCalendar?: boolean;
+  sortOrder?: number;
 }
 
 export interface ZiyaratVisitLog {

@@ -1,9 +1,11 @@
 import React from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { PublicQaiyaamOverview } from '@bohra-sphere/shared-types';
 
 interface Props {
   visible: boolean;
   onClose: () => void;
+  qaiyaam?: PublicQaiyaamOverview;
 }
 
 const NOOR_TRAIL_ENTRIES = [
@@ -25,7 +27,28 @@ const NOOR_TRAIL_ENTRIES = [
   },
 ];
 
-export const NoorTrailModal: React.FC<Props> = ({ visible, onClose }) => {
+export const NoorTrailModal: React.FC<Props> = ({ visible, onClose, qaiyaam }) => {
+  const currentLocationLabel = qaiyaam
+    ? `${qaiyaam.current.currentCity}, ${qaiyaam.current.country}`
+    : 'Mumbai, India';
+  const currentSubtitleLabel = qaiyaam
+    ? `Since ${qaiyaam.current.arrivedIsoDate}${
+        qaiyaam.current.programSubtitle ? ` · ${qaiyaam.current.programSubtitle}` : ''
+      }`
+    : 'Since Sat, 28 Nov 2026 · Saifee Masjid Waaz Mubarak programme';
+
+  const trailEntries =
+    qaiyaam && qaiyaam.trail.length > 0
+      ? qaiyaam.trail.map((t) => ({
+          city: `${t.city}, ${t.country}`,
+          dates: `${t.arrivedIsoDate}${t.programSubtitle ? ` · ${t.programSubtitle}` : ''}`,
+        }))
+      : NOOR_TRAIL_ENTRIES;
+
+  const uniqueCountries = qaiyaam
+    ? new Set([qaiyaam.current.country, ...qaiyaam.trail.map((t) => t.country)]).size
+    : 4;
+  const totalStops = qaiyaam ? 1 + qaiyaam.trail.length : 9;
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={styles.container}>
@@ -41,7 +64,9 @@ export const NoorTrailModal: React.FC<Props> = ({ visible, onClose }) => {
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-          <Text style={styles.summaryLine}>9 cities across 4 countries this year</Text>
+          <Text style={styles.summaryLine}>
+            {totalStops} cities across {uniqueCountries} {uniqueCountries === 1 ? 'country' : 'countries'} recorded
+          </Text>
 
           {/* Progress Dots Strip */}
           <View style={styles.dotsTrack}>
@@ -60,19 +85,17 @@ export const NoorTrailModal: React.FC<Props> = ({ visible, onClose }) => {
               <View style={styles.amberDot} />
               <Text style={styles.currentLabel}>Current location</Text>
             </View>
-            <Text style={styles.currentCity}>Mumbai, India</Text>
-            <Text style={styles.currentSub}>
-              Since Sat, 28 Nov 2026 · Saifee Masjid Waaz Mubarak programme
-            </Text>
+            <Text style={styles.currentCity}>{currentLocationLabel}</Text>
+            <Text style={styles.currentSub}>{currentSubtitleLabel}</Text>
           </View>
 
           {/* Chronological Trail */}
           <View style={styles.timelineWrap}>
-            {NOOR_TRAIL_ENTRIES.map((entry, idx) => (
+            {trailEntries.map((entry, idx) => (
               <View key={idx} style={styles.timelineItem}>
                 <View style={styles.timelineAxis}>
                   <View style={styles.timelineCircle} />
-                  {idx < NOOR_TRAIL_ENTRIES.length - 1 && <View style={styles.timelineLine} />}
+                  {idx < trailEntries.length - 1 && <View style={styles.timelineLine} />}
                 </View>
                 <View style={styles.timelineBody}>
                   <Text style={styles.entryCity}>{entry.city}</Text>

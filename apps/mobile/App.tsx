@@ -1,15 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AppState,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import {
+  AdminUserProfile,
   CommunityEventItem,
   CreateCommunityEventPayload,
   CreateHabitPayload,
@@ -18,10 +23,24 @@ import {
   getTodayIsoDate,
   HabitItem,
   ImportGuestInput,
+  PublicQaiyaamOverview,
+  ResolvedClientFeatureFlagsResponse,
   SalatName,
   WORLDWIDE_ZIYARATS,
+  ZiyaratSite,
   ZiyaratVisitLog,
 } from '@bohra-sphere/shared-types';
+import {
+  adminMobileLoginRequest,
+  clearMobileAdminToken,
+  fetchPublicQaiyaamRequest,
+  fetchResolvedFeatureFlagsRequest,
+  fetchTasbeehPresetsRequest,
+  getInitialOfflineFeatureFlags,
+  getInitialOfflineQaiyaam,
+  getMobileAdminToken,
+  restoreMobileAdminSession,
+} from './src/api/appConfigApi';
 import {
   createCommunityEventRequest,
   deleteCommunityEventRequest,
@@ -40,6 +59,7 @@ import {
 import {
   createZiyaratVisitRequest,
   deleteZiyaratVisitRequest,
+  fetchZiyaratSitesRequest,
   fetchZiyaratVisitsRequest,
   getInitialOfflineZiyaratVisits,
 } from './src/api/ziyaratApi';
@@ -66,11 +86,30 @@ export default function App() {
   const todayIso = useMemo(() => getTodayIsoDate(), []);
 
   // Tasbeeh state
+  const [tasbeehPresets, setTasbeehPresets] = useState<TasbeehPreset[]>(
+    STARTER_TASBEEH_PRESETS,
+  );
   const [activeTasbeeh, setActiveTasbeeh] = useState<TasbeehPreset>(
     STARTER_TASBEEH_PRESETS[0],
   );
   const [tasbeehCount, setTasbeehCount] = useState(340);
   const [showTasbeehWindow, setShowTasbeehWindow] = useState(false);
+
+  // Live Admin Portal Config, Feature Flags & Qaiyaam Sharif state
+  const [adminProfile, setAdminProfile] = useState<AdminUserProfile | null>(null);
+  const [adminEmailInput, setAdminEmailInput] = useState('admin@bohrasphere.com');
+  const [adminPasswordInput, setAdminPasswordInput] = useState('');
+  const [adminAuthLoading, setAdminAuthLoading] = useState(false);
+  const [adminAuthMessage, setAdminAuthMessage] = useState<string | null>(null);
+  const [featureFlags, setFeatureFlags] = useState<ResolvedClientFeatureFlagsResponse>(
+    () => getInitialOfflineFeatureFlags(false),
+  );
+  const [qaiyaamOverview, setQaiyaamOverview] = useState<PublicQaiyaamOverview>(() =>
+    getInitialOfflineQaiyaam(),
+  );
+  const [ziyaratSites, setZiyaratSites] = useState<ZiyaratSite[]>(() => [
+    ...WORLDWIDE_ZIYARATS,
+  ]);
 
   // Habits & To-Do Module state
   const [habits, setHabits] = useState<HabitItem[]>(() => getInitialOfflineHabits());
@@ -102,8 +141,12 @@ export default function App() {
   }, []);
 
   const loadZiyaratVisits = useCallback(async () => {
-    const res = await fetchZiyaratVisitsRequest();
-    setZiyaratVisits(res.visits);
+    const [visitsRes, sitesRes] = await Promise.all([
+      fetchZiyaratVisitsRequest(),
+      fetchZiyaratSitesRequest(),
+    ]);
+    setZiyaratVisits(visitsRes.visits);
+    setZiyaratSites(sitesRes.sites);
   }, []);
 
   const loadCommunityEvents = useCallback(async () => {
@@ -112,11 +155,76 @@ export default function App() {
     setEventsSynced(res.fromBackend);
   }, []);
 
+  const loadLiveAdminConfigs = useCallback(async (explicitToken?: string | null) => {
+    const token =
+      explicitToken !== undefined ? explicitToken : await getMobileAdminToken();
+    const [flagsRes, qaiyaamRes, tasbeehRes, sitesRes] = await Promise.all([
+      fetchResolvedFeatureFlagsRequest(token),
+      fetchPublicQaiyaamRequest(),
+      fetchTasbeehPresetsRequest(),
+      fetchZiyaratSitesRequest(),
+    ]);
+    setFeatureFlags(flagsRes);
+    setQaiyaamOverview(qaiyaamRes);
+    setTasbeehPresets(tasbeehRes.presets);
+    setActiveTasbeeh((prev) => {
+      const match = tasbeehRes.presets.find((p) => p.id === prev.id);
+      return match ?? tasbeehRes.featuredPreset;
+    });
+    setZiyaratSites(sitesRes.sites);
+  }, []);
+
   useEffect(() => {
     loadHabits();
     loadZiyaratVisits();
     loadCommunityEvents();
-  }, [loadHabits, loadZiyaratVisits, loadCommunityEvents]);
+
+    void (async () => {
+      const restored = await restoreMobileAdminSession();
+      if (restored) {
+        setAdminProfile(restored.admin);
+        await loadLiveAdminConfigs(restored.token);
+      } else {
+        await loadLiveAdminConfigs(null);
+      }
+    })();
+
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void loadLiveAdminConfigs();
+      }
+    });
+    return () => sub.remove();
+  }, [loadHabits, loadZiyaratVisits, loadCommunityEvents, loadLiveAdminConfigs]);
+
+  useEffect(() => {
+    if (activeTab !== 'home' && !featureFlags.modules[activeTab]?.showTab) {
+      setActiveTab('home');
+    }
+  }, [activeTab, featureFlags]);
+
+  const handleAdminMobileSignIn = async () => {
+    setAdminAuthLoading(true);
+    setAdminAuthMessage(null);
+    try {
+      const res = await adminMobileLoginRequest(adminEmailInput, adminPasswordInput);
+      setAdminProfile(res.admin);
+      setAdminPasswordInput('');
+      await loadLiveAdminConfigs(res.token);
+      setAdminAuthMessage('Admin Preview Mode unlocked! Staged modules are now visible.');
+    } catch (err) {
+      setAdminAuthMessage((err as Error).message);
+    } finally {
+      setAdminAuthLoading(false);
+    }
+  };
+
+  const handleAdminMobileSignOut = async () => {
+    await clearMobileAdminToken();
+    setAdminProfile(null);
+    setAdminAuthMessage('Signed out of Admin Preview Mode.');
+    await loadLiveAdminConfigs(null);
+  };
 
   const activeInsightHabit = useMemo(
     () => habits.find((h) => h.id === selectedHabitIdForInsights) || null,
@@ -268,14 +376,25 @@ export default function App() {
             activeTasbeeh={activeTasbeeh}
             streakDays={streakDays}
             habits={habits}
+            moduleFlags={featureFlags.modules}
+            isAdminPreviewMode={featureFlags.isAdminSession}
+            qaiyaam={qaiyaamOverview}
             onUpdateHabitTodayCount={(habitId, nextCount) =>
               handleUpdateHabitDateCount(habitId, todayIso, nextCount)
             }
             onOpenNewHabitModal={() => setShowNewHabitModal(true)}
-            onOpenHabitsTrackerTab={() => setActiveTab('habits')}
+            onOpenHabitsTrackerTab={() => {
+              if (featureFlags.modules.habits?.showTab) {
+                setActiveTab('habits');
+              }
+            }}
             onOpenHabitInsights={(habit) => setSelectedHabitIdForInsights(habit.id)}
             onOpenTasbeehWindow={() => setShowTasbeehWindow(true)}
-            onOpenCalendarTab={() => setActiveTab('calendar')}
+            onOpenCalendarTab={() => {
+              if (featureFlags.modules.calendar?.showTab) {
+                setActiveTab('calendar');
+              }
+            }}
             hostedEventsCount={communityEvents.length}
             totalYesRsvps={totalYesRsvps}
             onOpenEventsHub={() => {
@@ -293,6 +412,19 @@ export default function App() {
             onOpenEventsHub={(isoDate) => {
               setEventsDefaultDateIso(isoDate);
               setShowEventsHub(true);
+            }}
+            onOpenLinkedTasbeeh={(tasbeehId) => {
+              const found = tasbeehPresets.find((p) => p.id === tasbeehId);
+              if (found) {
+                setActiveTasbeeh(found);
+                setTasbeehCount(0);
+              }
+              setShowTasbeehWindow(true);
+            }}
+            onOpenZiyaratTab={() => {
+              if (featureFlags.modules.ziyarat?.showTab) {
+                setActiveTab('ziyarat');
+              }
             }}
           />
         )}
@@ -314,6 +446,7 @@ export default function App() {
 
         {activeTab === 'ziyarat' && (
           <ZiyaratScreen
+            sites={ziyaratSites}
             visits={ziyaratVisits}
             onLogVisit={handleLogZiyaratVisit}
             onDeleteVisit={handleDeleteZiyaratVisit}
@@ -332,7 +465,7 @@ export default function App() {
               onPress={() => setShowTasbeehWindow(true)}
               style={styles.launchCounterHero}
             >
-              <View>
+              <View style={{ flex: 1 }}>
                 <Text style={styles.launchHeroTag}>ACTIVE TASBEEH</Text>
                 <Text style={styles.launchHeroTitle}>{activeTasbeeh.title}</Text>
                 <Text style={styles.launchHeroProgress}>
@@ -345,7 +478,7 @@ export default function App() {
               </View>
             </TouchableOpacity>
 
-            {STARTER_TASBEEH_PRESETS.map((preset) => {
+            {tasbeehPresets.map((preset) => {
               const selected = preset.id === activeTasbeeh.id;
               return (
                 <TouchableOpacity
@@ -395,6 +528,7 @@ export default function App() {
         visible={showTasbeehWindow}
         onClose={() => setShowTasbeehWindow(false)}
         activeTasbeeh={activeTasbeeh}
+        presets={tasbeehPresets}
         onSelectTasbeeh={(preset) => {
           setActiveTasbeeh(preset);
           setTasbeehCount(0);
@@ -425,54 +559,190 @@ export default function App() {
         onRequestClose={() => setShowAccountSheet(false)}
       >
         <SafeAreaView style={styles.accountModal}>
-          <View style={styles.accountHeader}>
-            <Text style={styles.pageTitle}>My Account</Text>
-            <TouchableOpacity
-              onPress={() => setShowAccountSheet(false)}
-              style={styles.closeBtn}
-            >
-              <Text style={styles.closeBtnText}>✕</Text>
-            </TouchableOpacity>
-          </View>
-          <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-            <View style={styles.starterCard}>
-              <Text style={styles.starterBigStat}>Idrish Bhai</Text>
-              <Text style={styles.starterDesc}>
-                Saifee Mahal Jamaat · Mumbai · ✨ {noorPoints} Noor Points · 🔥{' '}
-                {streakDays}-day streak
-              </Text>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          >
+            <View style={styles.accountHeader}>
+              <Text style={styles.pageTitle}>My Account</Text>
+              <TouchableOpacity
+                onPress={() => setShowAccountSheet(false)}
+                style={styles.closeBtn}
+              >
+                <Text style={styles.closeBtnText}>✕</Text>
+              </TouchableOpacity>
             </View>
+            <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+              <View style={styles.starterCard}>
+                <Text style={styles.starterBigStat}>Idrish Bhai</Text>
+                <Text style={styles.starterDesc}>
+                  Saifee Mahal Jamaat · Mumbai · ✨ {noorPoints} Noor Points · 🔥{' '}
+                  {streakDays}-day streak
+                </Text>
+              </View>
 
-            <TouchableOpacity
-              onPress={() => {
-                setShowAccountSheet(false);
-                setActiveTab('ziyarat');
-              }}
-              style={styles.starterCard}
-            >
-              <Text style={styles.starterBadge}>SAFAR PASSPORT</Text>
-              <Text style={styles.starterBigStat}>
-                {uniqueMazarsVisited} of {WORLDWIDE_ZIYARATS.length} Global Mazars
-                Visited ›
-              </Text>
-              <Text style={styles.starterDesc}>
-                {ziyaratVisits.length} total visits logged · Tap to view stamps &
-                badges
-              </Text>
-            </TouchableOpacity>
+              {featureFlags.modules.ziyarat?.showTab && (
+                <TouchableOpacity
+                  onPress={() => {
+                    setShowAccountSheet(false);
+                    setActiveTab('ziyarat');
+                  }}
+                  style={styles.starterCard}
+                >
+                  <Text style={styles.starterBadge}>SAFAR PASSPORT</Text>
+                  <Text style={styles.starterBigStat}>
+                    {uniqueMazarsVisited} of {ziyaratSites.length} Global Mazars
+                    Visited ›
+                  </Text>
+                  <Text style={styles.starterDesc}>
+                    {ziyaratVisits.length} total visits logged · Tap to view stamps &
+                    badges
+                  </Text>
+                </TouchableOpacity>
+              )}
 
-            <View style={styles.starterCard}>
-              <Text style={styles.starterBadge}>MOULA DEEDAR JOURNAL</Text>
-              <Text style={styles.starterBigStat}>12 Blessed Deedars Logged</Text>
-              <Text style={styles.starterDesc}>
-                Private timeline with voice & text memories (Coming next)
-              </Text>
-            </View>
-          </ScrollView>
+              {/* Admin Preview Mode & Live Config Sync Card */}
+              <View
+                style={[
+                  styles.starterCard,
+                  adminProfile
+                    ? { borderColor: '#f59e0b', backgroundColor: '#fffbeb' }
+                    : undefined,
+                ]}
+              >
+                <Text style={styles.starterBadge}>
+                  🛡️ ADMIN PREVIEW MODE (SECURE STORE JWT)
+                </Text>
+                {adminProfile ? (
+                  <>
+                    <Text style={styles.starterBigStat}>
+                      {adminProfile.displayName} ({adminProfile.role})
+                    </Text>
+                    <Text style={styles.starterDesc}>
+                      Signed in as {adminProfile.email}. Staged ADMIN_PREVIEW modules from
+                      /admin are unlocked on this device.
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+                      <TouchableOpacity
+                        onPress={() => void loadLiveAdminConfigs()}
+                        style={{
+                          backgroundColor: '#1b4d3e',
+                          paddingHorizontal: 14,
+                          paddingVertical: 10,
+                          borderRadius: 12,
+                        }}
+                      >
+                        <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 12.5 }}>
+                          ↻ Sync Admin Config
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => void handleAdminMobileSignOut()}
+                        style={{
+                          backgroundColor: '#fee2e2',
+                          paddingHorizontal: 14,
+                          paddingVertical: 10,
+                          borderRadius: 12,
+                        }}
+                      >
+                        <Text style={{ color: '#991b1b', fontWeight: '800', fontSize: 12.5 }}>
+                          Sign Out
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    <Text style={styles.starterBigStat}>Test Staged Admin Modules</Text>
+                    <Text style={styles.starterDesc}>
+                      Sign in with your /admin credentials to preview ADMIN_PREVIEW feature
+                      flags on your phone.
+                    </Text>
+                    <TextInput
+                      value={adminEmailInput}
+                      onChangeText={setAdminEmailInput}
+                      autoCapitalize="none"
+                      keyboardType="email-address"
+                      placeholder="admin@bohrasphere.com"
+                      placeholderTextColor="#9ca3af"
+                      style={{
+                        borderWidth: 1.5,
+                        borderColor: '#d1d5db',
+                        borderRadius: 10,
+                        paddingHorizontal: 12,
+                        paddingVertical: 9,
+                        marginTop: 10,
+                        backgroundColor: '#ffffff',
+                        fontSize: 13.5,
+                      }}
+                    />
+                    <TextInput
+                      value={adminPasswordInput}
+                      onChangeText={setAdminPasswordInput}
+                      secureTextEntry
+                      placeholder="Admin password"
+                      placeholderTextColor="#9ca3af"
+                      style={{
+                        borderWidth: 1.5,
+                        borderColor: '#d1d5db',
+                        borderRadius: 10,
+                        paddingHorizontal: 12,
+                        paddingVertical: 9,
+                        marginTop: 8,
+                        backgroundColor: '#ffffff',
+                        fontSize: 13.5,
+                      }}
+                    />
+                    <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+                      <TouchableOpacity
+                        disabled={adminAuthLoading}
+                        onPress={() => void handleAdminMobileSignIn()}
+                        style={{
+                          backgroundColor: '#1b4d3e',
+                          paddingHorizontal: 16,
+                          paddingVertical: 10,
+                          borderRadius: 12,
+                        }}
+                      >
+                        <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 12.5 }}>
+                          {adminAuthLoading ? 'Signing In...' : 'Unlock Admin Preview'}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => void loadLiveAdminConfigs()}
+                        style={{
+                          backgroundColor: '#e5e7eb',
+                          paddingHorizontal: 14,
+                          paddingVertical: 10,
+                          borderRadius: 12,
+                        }}
+                      >
+                        <Text style={{ color: '#111827', fontWeight: '800', fontSize: 12.5 }}>
+                          ↻ Refresh Flags
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </>
+                )}
+                {adminAuthMessage ? (
+                  <Text
+                    style={{
+                      marginTop: 8,
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color: '#1b4d3e',
+                    }}
+                  >
+                    {adminAuthMessage}
+                  </Text>
+                ) : null}
+              </View>
+            </ScrollView>
+          </KeyboardAvoidingView>
         </SafeAreaView>
       </Modal>
 
-      {/* 5-Item Bottom Navigation Menu */}
+      {/* Dynamic Bottom Navigation Menu driven by Feature Flags */}
       <View
         style={[
           styles.bottomNav,
@@ -490,7 +760,12 @@ export default function App() {
             { key: 'ziyarat', icon: '🕋', label: 'Ziyarat' },
             { key: 'tasbeeh', icon: '📿', label: 'Tasbeeh' },
           ] as const
-        ).map((tab) => {
+        )
+          .filter(
+            (tab) =>
+              tab.key === 'home' || featureFlags.modules[tab.key]?.showTab !== false,
+          )
+          .map((tab) => {
           const isActive = activeTab === tab.key;
           return (
             <TouchableOpacity

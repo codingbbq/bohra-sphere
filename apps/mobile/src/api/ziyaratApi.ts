@@ -2,6 +2,7 @@ import {
   CreateZiyaratVisitPayload,
   gregorianToMisri,
   WORLDWIDE_ZIYARATS,
+  ZiyaratSite,
   ZiyaratVisitLog,
 } from '@bohra-sphere/shared-types';
 import { API_BASE_URL } from './calendarApi';
@@ -49,6 +50,23 @@ async function fetchWithTimeout(url: string, options?: RequestInit, timeoutMs = 
     return await fetch(url, { ...options, signal: controller.signal });
   } finally {
     clearTimeout(timer);
+  }
+}
+
+export async function fetchZiyaratSitesRequest(): Promise<{
+  sites: ZiyaratSite[];
+  fromBackend: boolean;
+}> {
+  try {
+    const res = await fetchWithTimeout(`${API_BASE_URL}/ziyarat/sites`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = (await res.json()) as ZiyaratSite[];
+    if (Array.isArray(data)) {
+      return { sites: data, fromBackend: true };
+    }
+    return { sites: [...WORLDWIDE_ZIYARATS], fromBackend: false };
+  } catch {
+    return { sites: [...WORLDWIDE_ZIYARATS], fromBackend: false };
   }
 }
 

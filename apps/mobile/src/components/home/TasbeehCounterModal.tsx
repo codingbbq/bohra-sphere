@@ -50,6 +50,7 @@ interface Props {
   visible: boolean;
   onClose: () => void;
   activeTasbeeh: TasbeehPreset;
+  presets?: TasbeehPreset[];
   onSelectTasbeeh: (preset: TasbeehPreset) => void;
   currentCount: number;
   onTapCount: () => void;
@@ -63,6 +64,7 @@ export const TasbeehCounterModal: React.FC<Props> = ({
   visible,
   onClose,
   activeTasbeeh,
+  presets = STARTER_TASBEEH_PRESETS,
   onSelectTasbeeh,
   currentCount,
   onTapCount,
@@ -71,6 +73,7 @@ export const TasbeehCounterModal: React.FC<Props> = ({
 }) => {
   const [showLibrary, setShowLibrary] = useState(false);
   const progressPct = Math.min(100, Math.round((currentCount / activeTasbeeh.goal) * 100));
+  const featuredPick = presets[0] ?? STARTER_TASBEEH_PRESETS[0];
 
   const handleTap = () => {
     try {
@@ -111,27 +114,29 @@ export const TasbeehCounterModal: React.FC<Props> = ({
 
         {showLibrary ? (
           <ScrollView contentContainerStyle={styles.libraryScroll}>
-            {/* Today's Pick Banner matching Wireframe */}
+            {/* Today's Pick Banner matching Admin Featured Tasbeeh */}
             <Text style={styles.sectionLabel}>Today's pick</Text>
             <TouchableOpacity
               onPress={() => {
-                onSelectTasbeeh(STARTER_TASBEEH_PRESETS[3]);
+                onSelectTasbeeh(featuredPick);
                 setShowLibrary(false);
               }}
               style={styles.pickCard}
             >
-              <Text style={styles.pickTitle}>Ya Hussain</Text>
-              <Text style={styles.pickSub}>
-                Muharram · remembrance of Imam Hussain (AS)
+              <Text style={styles.pickTitle}>{featuredPick.title}</Text>
+              <Text style={styles.pickSub} numberOfLines={2}>
+                {featuredPick.subtitle}
               </Text>
               <View style={styles.pickBottomRow}>
-                <Text style={styles.pickMeta}>128× · ~2 min</Text>
+                <Text style={styles.pickMeta}>
+                  {featuredPick.occasion} · {featuredPick.goal}×
+                </Text>
                 <Text style={styles.pickCta}>Set as current ›</Text>
               </View>
             </TouchableOpacity>
 
             <Text style={styles.sectionLabel}>All tasbeeh</Text>
-            {STARTER_TASBEEH_PRESETS.map((p) => {
+            {presets.map((p) => {
               const isCurrent = p.id === activeTasbeeh.id;
               return (
                 <TouchableOpacity

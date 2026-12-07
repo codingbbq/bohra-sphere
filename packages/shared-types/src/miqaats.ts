@@ -3,12 +3,17 @@ export type MiqaatImportance = 'MAJOR' | 'SIGNIFICANT' | 'OBSERVANCE';
 
 export interface SystemMiqaatDefinition {
   slug: string;
+  hijriYear?: number | null;
   hijriMonth: number; // 1..12 (0 = every month)
   hijriDay: number; // 1..30
   title: string;
   subtitle?: string;
   category: MiqaatCategory;
   importance: MiqaatImportance;
+  description?: string;
+  recommendedAmal?: string;
+  linkedTasbeehId?: string;
+  linkedZiyaratSlug?: string;
 }
 
 export const SYSTEM_MIQAATS: ReadonlyArray<SystemMiqaatDefinition> = [

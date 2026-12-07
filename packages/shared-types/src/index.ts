@@ -4,6 +4,7 @@ export * from './fatemi-prayer.js';
 export * from './habits.js';
 export * from './ziyarat.js';
 export * from './events.js';
+export * from './admin.js';
 
 import { SalatName, PrayerTimeSlot } from './fatemi-prayer.js';
 import { MiqaatCategory, MiqaatImportance } from './miqaats.js';
@@ -119,7 +120,13 @@ export interface CalendarEventItem {
   anchor: CalendarAnchorType;
   recurrence: CalendarRecurrence;
   isSystemMiqaat: boolean;
+  miqaatSlug?: string;
+  miqaatCategory?: MiqaatCategory;
   miqaatImportance?: MiqaatImportance;
+  description?: string;
+  recommendedAmal?: string;
+  linkedTasbeehId?: string;
+  linkedZiyaratSlug?: string;
   colorHex: string;
 }
 
@@ -155,6 +162,9 @@ export interface TasbeehCatalogItem {
   recommendedCount: number;
   occasion: TasbeehOccasion;
   estimatedSeconds: number;
+  isFeatured?: boolean;
+  isActive?: boolean;
+  sortOrder?: number;
 }
 
 export interface TasbeehCompletionPayload {
