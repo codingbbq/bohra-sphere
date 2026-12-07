@@ -1,4 +1,5 @@
 const { getDefaultConfig } = require('expo/metro-config');
+const { withNativeWind } = require('nativewind/metro');
 const path = require('path');
 
 const projectRoot = __dirname;
@@ -33,4 +34,6 @@ config.resolver.blockList = [
   new RegExp(`^${escapePathForRegex(path.resolve(monorepoRoot, '.turbo'))}[\\\\/].*`),
 ];
 
-module.exports = config;
+// NativeWind v4: compile global.css (Tailwind v3) and use a 16px rem on native so
+// spacing utilities (p-4 = 16px, px-5 = 20px) match the web scale.
+module.exports = withNativeWind(config, { input: './global.css', inlineRem: 16 });
