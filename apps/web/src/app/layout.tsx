@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Metadata } from 'next';
+import { alKanzFont, interFont } from './fonts';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -14,10 +15,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <html lang="en">
-      <body style={{ margin: 0, fontFamily: 'system-ui, -apple-system, sans-serif' }}>
-        {children}
-      </body>
+    <html lang="en" className={`${interFont.variable} ${alKanzFont.variable}`}>
+      <body className="font-sans antialiased">{children}</body>
     </html>
   );
 }

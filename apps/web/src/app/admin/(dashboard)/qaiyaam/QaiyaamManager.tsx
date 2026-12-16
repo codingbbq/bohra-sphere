@@ -3,11 +3,20 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  Clock,
+  Moon,
+  Trash2,
+} from 'lucide-react';
+import {
   AdminRole,
   getTodayIsoDate,
   QaiyaamTrailRecord,
 } from '@bohra-sphere/shared-types';
 import { adminClientRequest } from '../../../../lib/admin-client';
+import { cn } from '../../../../lib/cn';
 
 interface Props {
   initialRecords: QaiyaamTrailRecord[];
@@ -54,10 +63,7 @@ export function QaiyaamManager({ initialRecords, actorRole, actorId }: Props): R
       });
 
       if (created.status === 'PUBLISHED' && created.isCurrent) {
-        setRecords((prev) => [
-          created,
-          ...prev.map((r) => ({ ...r, isCurrent: false })),
-        ]);
+        setRecords((prev) => [created, ...prev.map((r) => ({ ...r, isCurrent: false }))]);
         setFeedback({
           type: 'success',
           text: `Published live Qaiyaam Sharif: ${created.currentCity}, ${created.country}.`,
@@ -91,9 +97,7 @@ export function QaiyaamManager({ initialRecords, actorRole, actorId }: Props): R
         { method: 'POST' },
       );
       setRecords((prev) =>
-        prev.map((r) =>
-          r.id === approved.id ? approved : { ...r, isCurrent: false },
-        ),
+        prev.map((r) => (r.id === approved.id ? approved : { ...r, isCurrent: false })),
       );
       setFeedback({
         type: 'success',
@@ -141,66 +145,63 @@ export function QaiyaamManager({ initialRecords, actorRole, actorId }: Props): R
   };
 
   return (
-    <div>
+    <div className="flex flex-col gap-5">
       {feedback && (
         <div
           role="status"
-          className={`admin-alert ${
-            feedback.type === 'success' ? 'admin-alert-success' : 'admin-alert-error'
-          }`}
+          className={cn(
+            'flex items-center gap-2.5 rounded-xl border p-3.5 text-sm font-medium',
+            feedback.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-red-200 bg-red-50 text-red-800',
+          )}
         >
-          {feedback.text}
+          {feedback.type === 'success' ? (
+            <CheckCircle2 size={20} className="shrink-0 text-emerald-700" />
+          ) : (
+            <AlertCircle size={20} className="shrink-0 text-red-700" />
+          )}
+          <span>{feedback.text}</span>
         </div>
       )}
 
       {/* Current Live Card */}
-      <section
-        className="admin-card"
-        style={{
-          background: 'linear-gradient(135deg, #1b4d3e 0%, #0f172a 100%)',
-          color: '#ffffff',
-          marginBottom: '1.25rem',
-          padding: '1.5rem',
-        }}
-      >
-        <div style={{ fontSize: '0.76rem', fontWeight: 800, color: '#f59e0b', letterSpacing: '0.06em' }}>
-          🌙 LIVE ON HOME SCREEN · VERIFIED QAIYAAM SHARIF
+      <section className="rounded-xl border border-hairline bg-surface p-6">
+        <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted">
+          <Moon size={16} className="text-slate-500" />
+          <span>Live on Home Screen · Verified Qaiyaam Sharif</span>
         </div>
         {currentPublished ? (
-          <>
-            <h2 style={{ margin: '0.4rem 0 0.25rem', fontSize: '1.65rem', fontWeight: 900 }}>
+          <div className="mt-2">
+            <h2 className="text-xl font-semibold tracking-tight text-ink">
               Aqa Moula TUS is currently in {currentPublished.currentCity},{' '}
               {currentPublished.country}
             </h2>
-            <div style={{ fontSize: '0.92rem', color: '#d8f3dc' }}>
+            <p className="mt-1 text-sm text-muted tabular-nums">
               Arrived {currentPublished.arrivedIsoDate}
               {currentPublished.programSubtitle ? ` · ${currentPublished.programSubtitle}` : ''}
-            </div>
+            </p>
             {currentPublished.upcomingSchedule && (
-              <div style={{ fontSize: '0.88rem', color: '#fde68a', marginTop: '0.4rem', fontWeight: 700 }}>
+              <p className="mt-2 text-sm font-medium text-ink">
                 {currentPublished.upcomingSchedule}
-              </div>
+              </p>
             )}
-          </>
+          </div>
         ) : (
-          <h2 style={{ margin: '0.4rem 0', fontSize: '1.3rem' }}>No current Qaiyaam published</h2>
+          <p className="mt-2 text-base font-medium text-muted">No current Qaiyaam published</p>
         )}
       </section>
 
       {/* Pending Dual-Admin Verification Queue */}
       {pendingQueue.length > 0 && (
-        <section
-          className="admin-card"
-          style={{
-            borderColor: '#f59e0b',
-            backgroundColor: '#fffbeb',
-            marginBottom: '1.25rem',
-          }}
-        >
-          <h3 style={{ margin: '0 0 0.75rem', fontSize: '1.05rem', fontWeight: 800, color: '#92400e' }}>
-            ⏳ Pending Verification Queue ({pendingQueue.length})
-          </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+        <section className="rounded-xl border border-amber-200 bg-amber-50 p-5">
+          <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-amber-900">
+            <Clock size={18} className="text-amber-700" />
+            <span className="tabular-nums">
+              Pending Verification Queue ({pendingQueue.length})
+            </span>
+          </div>
+          <div className="flex flex-col gap-3">
             {pendingQueue.map((item) => {
               const cannotSelfApprove =
                 item.submittedByAdminId === actorId && actorRole !== 'SUPER_ADMIN';
@@ -208,29 +209,21 @@ export function QaiyaamManager({ initialRecords, actorRole, actorId }: Props): R
               return (
                 <div
                   key={item.id}
-                  style={{
-                    backgroundColor: '#ffffff',
-                    border: '1px solid #fde68a',
-                    borderRadius: '10px',
-                    padding: '0.85rem 1rem',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: '1rem',
-                    flexWrap: 'wrap',
-                  }}
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-200 bg-surface p-4"
                 >
                   <div>
-                    <div style={{ fontWeight: 800, fontSize: '0.95rem' }}>
+                    <div className="text-base font-medium text-ink tabular-nums">
                       {item.currentCity}, {item.country} · Arrived {item.arrivedIsoDate}
                     </div>
-                    <div style={{ fontSize: '0.82rem', color: '#475569', marginTop: '0.15rem' }}>
+                    <div className="mt-0.5 text-sm text-muted">
                       {item.programSubtitle || 'No programme subtitle'} · Submitted by{' '}
-                      <strong>{item.submittedByEmail || 'Admin'}</strong>
+                      <span className="font-medium text-ink">
+                        {item.submittedByEmail || 'Admin'}
+                      </span>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <div className="flex gap-2">
                     <button
                       type="button"
                       disabled={busyId === item.id || cannotSelfApprove}
@@ -240,15 +233,16 @@ export function QaiyaamManager({ initialRecords, actorRole, actorId }: Props): R
                           : 'Approve and publish live'
                       }
                       onClick={() => void handleApprove(item)}
-                      className="admin-btn admin-btn-primary"
+                      className="inline-flex min-h-touch items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-40"
                     >
-                      ✓ Approve & Publish
+                      <Check size={16} />
+                      <span>Approve & Publish</span>
                     </button>
                     <button
                       type="button"
                       disabled={busyId === item.id}
                       onClick={() => void handleReject(item)}
-                      className="admin-btn admin-btn-danger"
+                      className="min-h-touch rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-medium text-red-800 hover:bg-red-100 disabled:opacity-50"
                     >
                       Reject
                     </button>
@@ -260,21 +254,15 @@ export function QaiyaamManager({ initialRecords, actorRole, actorId }: Props): R
         </section>
       )}
 
-      {/* Submit New Qaiyaam Update Form + Noor Trail History */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
-          gap: '1.25rem',
-        }}
-      >
-        <section className="admin-card">
-          <h3 style={{ margin: '0 0 0.3rem', fontSize: '1.08rem', fontWeight: 800 }}>
+      {/* Submit Form + Noor Trail History */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <section className="rounded-xl border border-hairline bg-surface p-5">
+          <h3 className="text-lg font-semibold tracking-tight text-ink">
             {actorRole === 'SUPER_ADMIN'
               ? 'Publish New Qaiyaam Sharif Location'
               : 'Submit Qaiyaam Update for Verification'}
           </h3>
-          <p style={{ margin: '0 0 1rem', fontSize: '0.83rem', color: '#64748b' }}>
+          <p className="mt-1 text-sm leading-relaxed text-muted">
             {actorRole === 'SUPER_ADMIN'
               ? 'As SUPER_ADMIN, your update publishes immediately and archives the previous location into the Noor Trail.'
               : 'As ADMIN, your submission enters the two-admin verification queue before going live.'}
@@ -285,26 +273,30 @@ export function QaiyaamManager({ initialRecords, actorRole, actorId }: Props): R
               e.preventDefault();
               setConfirmSubmitOpen(true);
             }}
-            style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}
+            className="mt-4 flex flex-col gap-4"
           >
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="admin-label">Current City *</label>
+                <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                  Current City *
+                </label>
                 <input
                   type="text"
                   required
-                  className="admin-input"
+                  className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   placeholder="e.g. Surat"
                 />
               </div>
               <div>
-                <label className="admin-label">Country *</label>
+                <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                  Country *
+                </label>
                 <input
                   type="text"
                   required
-                  className="admin-input"
+                  className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
                   placeholder="e.g. India"
@@ -313,21 +305,25 @@ export function QaiyaamManager({ initialRecords, actorRole, actorId }: Props): R
             </div>
 
             <div>
-              <label className="admin-label">Arrival Date *</label>
+              <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                Arrival Date *
+              </label>
               <input
                 type="date"
                 required
-                className="admin-input"
+                className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink tabular-nums focus:border-brand focus:outline-none"
                 value={arrivedIsoDate}
                 onChange={(e) => setArrivedIsoDate(e.target.value)}
               />
             </div>
 
             <div>
-              <label className="admin-label">Noor Trail Subtitle / Occasion</label>
+              <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                Noor Trail Subtitle / Occasion
+              </label>
               <input
                 type="text"
-                className="admin-input"
+                className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                 value={programSubtitle}
                 onChange={(e) => setProgramSubtitle(e.target.value)}
                 placeholder="e.g. Aljamea-tus-Saifiyah Imtihaan & Deedar Mubarak"
@@ -335,10 +331,12 @@ export function QaiyaamManager({ initialRecords, actorRole, actorId }: Props): R
             </div>
 
             <div>
-              <label className="admin-label">Home Card Upcoming Schedule Line</label>
+              <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                Home Card Upcoming Schedule Line
+              </label>
               <input
                 type="text"
-                className="admin-input"
+                className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                 value={upcomingSchedule}
                 onChange={(e) => setUpcomingSchedule(e.target.value)}
                 placeholder="e.g. Next: Waaz Mubarak · Zampa Masjid, 6:00 PM"
@@ -348,8 +346,7 @@ export function QaiyaamManager({ initialRecords, actorRole, actorId }: Props): R
             <button
               type="submit"
               disabled={submitting}
-              className="admin-btn admin-btn-primary"
-              style={{ marginTop: '0.25rem' }}
+              className="mt-1 min-h-touch rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
             >
               {submitting
                 ? 'Submitting...'
@@ -361,44 +358,40 @@ export function QaiyaamManager({ initialRecords, actorRole, actorId }: Props): R
         </section>
 
         {/* Noor Trail History */}
-        <section className="admin-card">
-          <h3 style={{ margin: '0 0 0.3rem', fontSize: '1.08rem', fontWeight: 800 }}>
-            🧭 Noor Trail History ({historyList.length} Stops)
+        <section className="rounded-xl border border-hairline bg-surface p-5">
+          <h3 className="text-lg font-semibold tracking-tight text-ink tabular-nums">
+            Noor Trail History ({historyList.length} Stops)
           </h3>
-          <p style={{ margin: '0 0 1rem', fontSize: '0.83rem', color: '#64748b' }}>
+          <p className="mt-1 text-sm text-muted">
             Up to the 30 most recent published stops appear inside the mobile Noor Trail modal.
           </p>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+          <div className="mt-4 flex flex-col gap-2.5">
             {historyList.map((entry) => (
               <div
                 key={entry.id}
-                style={{
-                  padding: '0.75rem 0.9rem',
-                  borderRadius: '10px',
-                  border: '1px solid #e2e8f0',
-                  backgroundColor: entry.isCurrent ? '#f0fdf4' : '#ffffff',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '0.75rem',
-                }}
+                className={cn(
+                  'flex items-center justify-between gap-3 rounded-lg border border-hairline p-3.5',
+                  entry.isCurrent ? 'bg-canvas' : 'bg-surface',
+                )}
               >
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: '0.9rem' }}>
-                    {entry.currentCity}, {entry.country}
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-base font-medium text-ink">
+                      {entry.currentCity}, {entry.country}
+                    </span>
                     {entry.isCurrent && (
-                      <span className="admin-badge badge-green" style={{ marginLeft: '0.45rem' }}>
-                        CURRENT
+                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+                        Current
                       </span>
                     )}
                     {entry.status === 'REJECTED' && (
-                      <span className="admin-badge badge-red" style={{ marginLeft: '0.45rem' }}>
-                        REJECTED
+                      <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-800">
+                        Rejected
                       </span>
                     )}
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.12rem' }}>
+                  <div className="mt-0.5 text-xs text-muted tabular-nums">
                     {entry.arrivedIsoDate}
                     {entry.programSubtitle ? ` · ${entry.programSubtitle}` : ''}
                   </div>
@@ -407,12 +400,12 @@ export function QaiyaamManager({ initialRecords, actorRole, actorId }: Props): R
                 {!entry.isCurrent && (
                   <button
                     type="button"
+                    aria-label={`Remove ${entry.currentCity}`}
                     disabled={busyId === entry.id}
                     onClick={() => void handleDeleteHistory(entry)}
-                    className="admin-btn admin-btn-danger"
-                    style={{ padding: '0.3rem 0.6rem', fontSize: '0.76rem' }}
+                    className="inline-flex min-h-touch min-w-touch items-center justify-center rounded-lg border border-red-200 bg-red-50 p-2 text-red-700 hover:bg-red-100 disabled:opacity-50"
                   >
-                    Remove
+                    <Trash2 size={16} />
                   </button>
                 )}
               </div>
@@ -422,33 +415,33 @@ export function QaiyaamManager({ initialRecords, actorRole, actorId }: Props): R
       </div>
 
       {confirmSubmitOpen && (
-        <div className="admin-backdrop admin-modal-center" role="dialog" aria-modal="true">
-          <div className="admin-dialog">
-            <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.15rem', fontWeight: 800 }}>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-5"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-xl border border-hairline bg-surface p-6">
+            <h3 className="text-lg font-semibold tracking-tight text-ink">
               Confirm Qaiyaam Sharif Update
             </h3>
-            <p style={{ margin: '0 0 1.2rem', fontSize: '0.9rem', color: '#475569', lineHeight: 1.5 }}>
-              You are setting Qaiyaam Sharif to{' '}
-              <strong>
-                {city}, {country}
-              </strong>{' '}
-              (arrived {arrivedIsoDate}). Please verify the authorised Dawat announcement source
-              before confirming.
+            <p className="mt-2 text-sm leading-relaxed text-muted tabular-nums">
+              You are setting Qaiyaam Sharif to {city}, {country} (arrived {arrivedIsoDate}). Please
+              verify the authorised Dawat announcement source before confirming.
             </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
+            <div className="mt-5 flex justify-end gap-3">
               <button
                 type="button"
-                className="admin-btn admin-btn-secondary"
+                className="min-h-touch rounded-lg border border-hairline bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-canvas"
                 onClick={() => setConfirmSubmitOpen(false)}
               >
                 Cancel
               </button>
               <button
                 type="button"
-                className="admin-btn admin-btn-primary"
+                className="min-h-touch rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:opacity-90"
                 onClick={() => void handleConfirmPublish()}
               >
-                Confirm & Record in Audit Log
+                Confirm & Record
               </button>
             </div>
           </div>

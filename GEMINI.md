@@ -32,8 +32,8 @@ You are building a fresh, spacious, data-driven application across **Next.js 15 
   - **Body & Secondary Metadata:** `text-sm font-normal text-muted leading-relaxed` (`14px`).
   - **Micro Labels / Tab Bar / Badges:** `text-xs font-medium` (`12px`), with `uppercase tracking-wider` for section eyebrows.
   - **Numeric Alignment:** Always add `tabular-nums` (`fontVariant: ['tabular-nums']` on native) to all numbers, dates, IDs, counts, and financial/data metrics.
-- **Lisan-ud-Dawat & Arabic Font (`font-kanz` → `AlKanz` / `Kanz-al-Marjaan`):**
-  - Load `AlKanz.ttf` (or `KanzAlMarjaan.ttf`) from local `assets/fonts/` (and `public/fonts/` on Next.js).
+- **Lisan-ud-Dawat & Arabic Font (`font-kanz` → `Kanz-al-Marjaan`):**
+  - Load `KanzAlMarjaan.ttf` from local `assets/fonts/` (and `public/fonts/` on Next.js).
   - **Strict Isolation:** Apply `font-kanz` *exclusively* to Lisan-ud-Dawat and Arabic script text—never use it for English UI, buttons, or numbers.
   - **Sizing & Line Height:** Always pair `font-kanz` with `text-xl` or `text-2xl` (`20px–24px` minimum), generous line-height (`leading-loose` / `1.9`), and right-to-left alignment (`dir="rtl"` / `writingDirection: 'rtl'`) so diacritics (*harakat*) never clip vertically.
 

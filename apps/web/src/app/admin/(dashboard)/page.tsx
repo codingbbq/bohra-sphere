@@ -1,6 +1,15 @@
 import React from 'react';
 import Link from 'next/link';
 import {
+  AlertTriangle,
+  ArrowRight,
+  Calendar,
+  FileText,
+  MapPin,
+  Moon,
+  SlidersHorizontal,
+} from 'lucide-react';
+import {
   AdminAuditLogItem,
   AdminMiqaatItem,
   AdminTasbeehItem,
@@ -41,247 +50,226 @@ export default async function AdminOverviewPage(): Promise<React.JSX.Element> {
   const featuredTasbeeh = tasbeehs.find((t) => t.isFeatured && t.isActive);
 
   return (
-    <div>
-      <div className="admin-page-header">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="admin-page-title">Assalam Walekum, {admin.displayName}</h1>
-          <p className="admin-page-subtitle">
-            Today is <strong>{todayMisri.day} {todayMisri.monthName} {todayMisri.year}H</strong> ({todayIso}) · Live operational pulse across mobile & web surfaces.
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+            Assalam Walekum, {admin.displayName}
+          </h1>
+          <p className="mt-1 text-sm leading-relaxed text-muted tabular-nums">
+            Today is {todayMisri.day} {todayMisri.monthName} {todayMisri.year}H ({todayIso})
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
-          <Link href="/admin/feature-flags" className="admin-btn admin-btn-secondary">
-            🎛️ Toggle UI Modules
+
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/admin/feature-flags"
+            className="inline-flex min-h-touch items-center gap-2 rounded-lg border border-hairline bg-surface px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-canvas"
+          >
+            <SlidersHorizontal size={18} className="text-slate-500" />
+            <span>Toggle UI Modules</span>
           </Link>
-          <Link href="/admin/calendar" className="admin-btn admin-btn-primary">
-            🗓️ Manage Upcoming Miqaats
+          <Link
+            href="/admin/calendar"
+            className="inline-flex min-h-touch items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+          >
+            <Calendar size={18} className="text-white" />
+            <span>Manage Miqaats</span>
           </Link>
         </div>
       </div>
 
       {pendingQaiyaam.length > 0 && (
-        <div
-          className="admin-card"
-          style={{
-            backgroundColor: '#fffbeb',
-            borderColor: '#f59e0b',
-            marginBottom: '1.5rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '1rem',
-            flexWrap: 'wrap',
-          }}
-        >
-          <div>
-            <div style={{ fontWeight: 800, color: '#92400e', fontSize: '0.98rem' }}>
-              ⚠️ {pendingQaiyaam.length} Qaiyaam Sharif Update Awaiting Verification
-            </div>
-            <div style={{ fontSize: '0.86rem', color: '#b45309', marginTop: '0.2rem' }}>
-              Submitted for {pendingQaiyaam[0].currentCity}, {pendingQaiyaam[0].country} by{' '}
-              {pendingQaiyaam[0].submittedByEmail || 'Admin'}.
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+          <div className="flex items-start gap-3">
+            <AlertTriangle size={20} className="mt-0.5 shrink-0 text-amber-700" />
+            <div>
+              <div className="text-sm font-semibold text-amber-900 tabular-nums">
+                {pendingQaiyaam.length} Qaiyaam Sharif Update Awaiting Verification
+              </div>
+              <div className="mt-0.5 text-sm text-amber-800">
+                Submitted for {pendingQaiyaam[0].currentCity}, {pendingQaiyaam[0].country} by{' '}
+                {pendingQaiyaam[0].submittedByEmail || 'Admin'}.
+              </div>
             </div>
           </div>
-          <Link href="/admin/qaiyaam" className="admin-btn admin-btn-amber">
-            Review Queue →
+          <Link
+            href="/admin/qaiyaam"
+            className="inline-flex min-h-touch items-center gap-1.5 rounded-lg border border-amber-300 bg-surface px-3.5 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100"
+          >
+            <span>Review Queue</span>
+            <ArrowRight size={16} />
           </Link>
         </div>
       )}
 
-      {/* KPI Cards */}
-      <section className="admin-kpi-grid" aria-label="Operational Summary">
-        <div className="admin-card">
-          <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#64748b' }}>
-            UI FEATURE MODULES
+      {/* KPI Grid */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Operational Summary">
+        <div className="rounded-xl border border-hairline bg-surface p-5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium uppercase tracking-wider text-muted">
+              UI Feature Modules
+            </span>
+            <SlidersHorizontal size={20} className="text-slate-500" />
           </div>
-          <div style={{ fontSize: '1.85rem', fontWeight: 900, color: '#1b4d3e', margin: '0.35rem 0' }}>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-ink tabular-nums">
             {enabledFlags} Live
           </div>
-          <div style={{ fontSize: '0.82rem', color: '#475569' }}>
-            {previewFlags} Admin Preview · {disabledFlags} Hidden
+          <div className="mt-1 text-sm text-muted tabular-nums">
+            {previewFlags} Preview · {disabledFlags} Hidden
           </div>
         </div>
 
-        <div className="admin-card">
-          <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#64748b' }}>
-            NEXT 30 DAYS MIQAATS
+        <div className="rounded-xl border border-hairline bg-surface p-5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium uppercase tracking-wider text-muted">
+              Next 30 Days Miqaats
+            </span>
+            <Calendar size={20} className="text-slate-500" />
           </div>
-          <div style={{ fontSize: '1.85rem', fontWeight: 900, color: '#b45309', margin: '0.35rem 0' }}>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-ink tabular-nums">
             {upcoming30Days.length} Days
           </div>
-          <div style={{ fontSize: '0.82rem', color: '#475569' }}>
+          <div className="mt-1 text-sm text-muted tabular-nums">
             {miqaats.filter((m) => m.isActive).length} visible ·{' '}
             {miqaats.filter((m) => !m.isActive).length} hidden
           </div>
         </div>
 
-        <div className="admin-card">
-          <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#64748b' }}>
-            ZIYARAT DIRECTORY
+        <div className="rounded-xl border border-hairline bg-surface p-5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium uppercase tracking-wider text-muted">
+              Ziyarat Directory
+            </span>
+            <MapPin size={20} className="text-slate-500" />
           </div>
-          <div style={{ fontSize: '1.85rem', fontWeight: 900, color: '#0f172a', margin: '0.35rem 0' }}>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-ink tabular-nums">
             {activeZiyaratCount} Mazars
           </div>
-          <div style={{ fontSize: '0.82rem', color: '#475569' }}>
+          <div className="mt-1 text-sm text-muted tabular-nums">
             {ziyaratSites.reduce((s, x) => s + x.visitCount, 0)} Safar Passport check-ins
           </div>
         </div>
 
-        <div className="admin-card">
-          <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#64748b' }}>
-            QAIYAAM SHARIF
+        <div className="rounded-xl border border-hairline bg-surface p-5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium uppercase tracking-wider text-muted">
+              Qaiyaam Sharif
+            </span>
+            <Moon size={20} className="text-slate-500" />
           </div>
-          <div style={{ fontSize: '1.35rem', fontWeight: 900, color: '#1b4d3e', margin: '0.45rem 0' }}>
+          <div className="mt-2 truncate text-xl font-semibold tracking-tight text-ink">
             {currentQaiyaam
               ? `${currentQaiyaam.currentCity}, ${currentQaiyaam.country}`
               : 'Not Configured'}
           </div>
-          <div style={{ fontSize: '0.82rem', color: '#475569' }}>
-            Featured Tasbeeh: {featuredTasbeeh?.title.slice(0, 26) || 'Default'}
+          <div className="mt-1 truncate text-sm text-muted">
+            Featured: {featuredTasbeeh?.title || 'Default'}
           </div>
         </div>
       </section>
 
-      {/* Two-column main overview */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))',
-          gap: '1.25rem',
-        }}
-      >
-        {/* Upcoming 30-Day Miqaat Radar */}
-        <section className="admin-card">
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '1rem',
-            }}
-          >
+      {/* Two-Column Overview */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {/* Approaching Calendar Days */}
+        <section className="rounded-xl border border-hairline bg-surface p-5">
+          <div className="mb-4 flex items-center justify-between gap-2">
             <div>
-              <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800 }}>
-                🗓️ Approaching Calendar Days (Next 30 Days)
+              <h2 className="text-lg font-semibold tracking-tight text-ink">
+                Approaching Calendar Days
               </h2>
-              <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '0.15rem' }}>
-                Prepare public Amal guidance & internal admin notes in advance
-              </div>
+              <p className="text-sm text-muted">Next 30 days · Public & prep status</p>
             </div>
-            <Link href="/admin/calendar" style={{ fontSize: '0.84rem', fontWeight: 700, color: '#1b4d3e' }}>
-              Open Calendar →
+            <Link
+              href="/admin/calendar"
+              className="inline-flex min-h-touch items-center gap-1 text-sm font-medium text-ink hover:underline"
+            >
+              <span>Open Calendar</span>
+              <ArrowRight size={16} className="text-slate-500" />
             </Link>
           </div>
 
           {upcoming30Days.length === 0 ? (
-            <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
+            <p className="py-6 text-center text-sm text-muted">
               No Miqaats scheduled within the next 30 days.
             </p>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-              {upcoming30Days.slice(0, 7).map((item) => {
-                const hasDetails = Boolean(item.description || item.recommendedAmal);
-                return (
-                  <div
-                    key={item.id}
-                    style={{
-                      padding: '0.75rem 0.9rem',
-                      borderRadius: '10px',
-                      border: '1px solid #e2e8f0',
-                      backgroundColor: item.isActive ? '#ffffff' : '#f8fafc',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '0.75rem',
-                    }}
-                  >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#0f172a' }}>
-                        {item.title}
-                        {!item.isActive && (
-                          <span className="admin-badge badge-slate" style={{ marginLeft: '0.45rem' }}>
-                            HIDDEN
-                          </span>
-                        )}
-                      </div>
-                      <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.15rem' }}>
-                        {item.nextOccurrenceHijriFormatted} · {item.nextOccurrenceIso}
-                      </div>
-                      {!hasDetails && (
-                        <div style={{ fontSize: '0.74rem', color: '#b45309', fontWeight: 700, marginTop: '0.2rem' }}>
-                          • Public details / Amal notes not added yet
-                        </div>
-                      )}
+            <div className="flex flex-col gap-3">
+              {upcoming30Days.slice(0, 7).map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-hairline bg-surface p-3.5"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-base font-medium text-ink">
+                      {item.title}
                     </div>
-                    <span
-                      className={`admin-badge ${
-                        item.daysUntilNext === 0
-                          ? 'badge-green'
-                          : item.daysUntilNext <= 7
-                            ? 'badge-amber'
-                            : 'badge-slate'
-                      }`}
-                    >
-                      {item.daysUntilNext === 0 ? 'TODAY' : `In ${item.daysUntilNext}d`}
-                    </span>
+                    <div className="mt-0.5 text-sm text-muted tabular-nums">
+                      {item.nextOccurrenceHijriFormatted} · {item.nextOccurrenceIso}
+                    </div>
                   </div>
-                );
-              })}
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium tabular-nums ${
+                      !item.isActive
+                        ? 'bg-slate-100 text-slate-700'
+                        : item.daysUntilNext === 0
+                          ? 'bg-emerald-50 text-emerald-800'
+                          : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {!item.isActive
+                      ? 'Hidden'
+                      : item.daysUntilNext === 0
+                        ? 'Today'
+                        : `In ${item.daysUntilNext}d`}
+                  </span>
+                </div>
+              ))}
             </div>
           )}
         </section>
 
-        {/* Recent Immutable Audit Logs */}
-        <section className="admin-card">
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '1rem',
-            }}
-          >
+        {/* Latest Admin Audit Trail */}
+        <section className="rounded-xl border border-hairline bg-surface p-5">
+          <div className="mb-4 flex items-center justify-between gap-2">
             <div>
-              <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800 }}>
-                📜 Latest Admin Audit Trail
+              <h2 className="text-lg font-semibold tracking-tight text-ink">
+                Latest Audit Activity
               </h2>
-              <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '0.15rem' }}>
-                Every toggle, edit, and approval across the platform
-              </div>
+              <p className="text-sm text-muted">Immutable administrative change log</p>
             </div>
-            <Link href="/admin/audit-logs" style={{ fontSize: '0.84rem', fontWeight: 700, color: '#1b4d3e' }}>
-              Full Audit Log →
+            <Link
+              href="/admin/audit-logs"
+              className="inline-flex min-h-touch items-center gap-1 text-sm font-medium text-ink hover:underline"
+            >
+              <span>Full Audit Log</span>
+              <ArrowRight size={16} className="text-slate-500" />
             </Link>
           </div>
 
           {auditLogs.length === 0 ? (
-            <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
+            <p className="py-6 text-center text-sm text-muted">
               No administrative mutations recorded yet.
             </p>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+            <div className="flex flex-col gap-3">
               {auditLogs.map((log) => (
                 <div
                   key={log.id}
-                  style={{
-                    padding: '0.7rem 0.85rem',
-                    borderRadius: '10px',
-                    backgroundColor: '#f8fafc',
-                    border: '1px solid #e2e8f0',
-                  }}
+                  className="flex items-start justify-between gap-3 rounded-lg border border-hairline bg-surface p-3.5"
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-                    <span className="admin-badge badge-cyan">{log.entityType}</span>
-                    <span style={{ fontSize: '0.74rem', color: '#64748b' }}>
-                      {new Date(log.createdAt).toLocaleString()}
-                    </span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-ink">{log.summary}</div>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted tabular-nums">
+                      <span>{log.adminEmail}</span>
+                      <span>·</span>
+                      <span>{new Date(log.createdAt).toLocaleString()}</span>
+                    </div>
                   </div>
-                  <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#0f172a', marginTop: '0.35rem' }}>
-                    {log.summary}
-                  </div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.15rem' }}>
-                    Actor: {log.adminEmail} ({log.adminRole})
-                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                    <FileText size={12} className="text-slate-500" />
+                    <span>{log.entityType}</span>
+                  </span>
                 </div>
               ))}
             </div>

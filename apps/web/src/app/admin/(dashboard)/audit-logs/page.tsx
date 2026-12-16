@@ -12,15 +12,15 @@ export default async function AdminAuditLogsPage(): Promise<React.JSX.Element> {
   );
 
   return (
-    <div>
-      <div className="admin-page-header">
-        <div>
-          <h1 className="admin-page-title">📜 Immutable Admin Audit Trail</h1>
-          <p className="admin-page-subtitle">
-            Complete chronological history of every administrative login, feature flag flip,
-            calendar change, Ziyarat edit, and Qaiyaam Sharif verification.
-          </p>
-        </div>
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          Immutable Admin Audit Trail
+        </h1>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          Complete chronological history of every administrative login, feature flag flip,
+          calendar change, Ziyarat edit, and Qaiyaam Sharif verification.
+        </p>
       </div>
 
       <AuditLogsViewer initialLogs={logs} />

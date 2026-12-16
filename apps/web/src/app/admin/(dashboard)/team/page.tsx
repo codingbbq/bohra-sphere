@@ -8,15 +8,15 @@ export default async function AdminTeamPage(): Promise<React.JSX.Element> {
   const accounts = await adminServerFetch<AdminUserProfile[]>('/admin/accounts', token, []);
 
   return (
-    <div>
-      <div className="admin-page-header">
-        <div>
-          <h1 className="admin-page-title">🛡️ Admin Accounts & Role Governance</h1>
-          <p className="admin-page-subtitle">
-            Restricted to <strong>SUPER_ADMIN</strong>. Manage administrator access and enforce
-            two-admin approval workflows as your operations team grows.
-          </p>
-        </div>
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          Admin Accounts & Role Governance
+        </h1>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          Restricted to SUPER_ADMIN. Manage administrator access and enforce two-admin approval
+          workflows as your operations team grows.
+        </p>
       </div>
 
       <AdminTeamManager initialAccounts={accounts} currentAdminId={admin.id} />

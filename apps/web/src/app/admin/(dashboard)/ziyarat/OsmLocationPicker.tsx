@@ -119,18 +119,15 @@ export function OsmLocationPicker({
     const marker = L.marker([safeLat, safeLng], { draggable: true }).addTo(map);
     const circle = L.circle([safeLat, safeLng], {
       radius: geofenceRadiusMeters || 200,
-      color: '#1b4d3e',
-      fillColor: '#2d6a4f',
-      fillOpacity: 0.2,
+      color: '#18181B',
+      fillColor: '#2563EB',
+      fillOpacity: 0.15,
     }).addTo(map);
 
     marker.on('dragend', () => {
       const pos = marker.getLatLng();
       circle.setLatLng([pos.lat, pos.lng]);
-      callbackRef.current(
-        Number(pos.lat.toFixed(6)),
-        Number(pos.lng.toFixed(6)),
-      );
+      callbackRef.current(Number(pos.lat.toFixed(6)), Number(pos.lng.toFixed(6)));
     });
 
     map.on('click', (e) => {
@@ -167,19 +164,12 @@ export function OsmLocationPicker({
     <div>
       <div
         ref={containerRef}
-        style={{
-          width: '100%',
-          height: '220px',
-          borderRadius: '10px',
-          border: '1.5px solid #cbd5e1',
-          backgroundColor: '#e2e8f0',
-          overflow: 'hidden',
-        }}
+        className="h-56 w-full overflow-hidden rounded-lg border border-hairline bg-canvas"
       />
-      <div className="admin-field-hint">
-        Click anywhere on the OpenStreetMap canvas (or drag the marker) to place the shrine pin and
-        preview the <strong>{geofenceRadiusMeters}m</strong> check-in geofence circle.
-      </div>
+      <p className="mt-2 text-xs text-muted tabular-nums">
+        Click anywhere on the map or drag the marker to set coordinates and preview the{' '}
+        {geofenceRadiusMeters}m check-in geofence.
+      </p>
     </div>
   );
 }

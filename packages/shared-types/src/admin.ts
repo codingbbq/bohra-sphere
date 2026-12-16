@@ -163,7 +163,7 @@ export const DEFAULT_FEATURE_FLAGS: ReadonlyArray<Omit<FeatureFlagItem, 'id' | '
     zone: 'NEUTRAL',
     state: 'ENABLED',
     showOnHome: true,
-    hasBottomTab: false,
+    hasBottomTab: true,
     maintenanceMessage: null,
     sortOrder: 7,
   },

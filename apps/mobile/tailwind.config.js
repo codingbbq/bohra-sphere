@@ -1,6 +1,12 @@
+const appDir = __dirname.replace(/\\/g, '/');
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ['./App.tsx', './src/**/*.{ts,tsx}'],
+  content: [
+    `${appDir}/App.tsx`,
+    `${appDir}/index.ts`,
+    `${appDir}/src/**/*.{ts,tsx}`,
+  ],
   presets: [require('nativewind/preset')],
   theme: {
     extend: {
@@ -14,9 +20,11 @@ module.exports = {
         cobalt: '#2563EB',
       },
       fontFamily: {
-        inter: ['Inter_400Regular'],
-        'inter-medium': ['Inter_500Medium'],
-        'inter-semibold': ['Inter_600SemiBold'],
+        sans: ['Inter', 'Inter_400Regular', 'System'],
+        inter: ['Inter_400Regular', 'Inter'],
+        'inter-medium': ['Inter_500Medium', 'Inter'],
+        'inter-semibold': ['Inter_600SemiBold', 'Inter'],
+        'inter-bold': ['Inter_700Bold', 'Inter'],
         kanz: ['AlKanz'],
       },
       minHeight: {

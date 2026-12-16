@@ -1,5 +1,6 @@
 import React from 'react';
-import '../admin.css';
+import Link from 'next/link';
+import { ShieldCheck } from 'lucide-react';
 import { LoginForm } from './LoginForm';
 
 export default async function AdminLoginPage({
@@ -11,62 +12,40 @@ export default async function AdminLoginPage({
   const nextPath = params.next || '/admin';
 
   return (
-    <main
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '2rem 1.25rem',
-        background: 'linear-gradient(155deg, #1b4d3e 0%, #0f172a 100%)',
-      }}
-    >
-      <section
-        className="admin-card"
-        style={{
-          width: '100%',
-          maxWidth: '430px',
-          padding: '2.25rem 2rem',
-          borderRadius: '18px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
-          <div className="admin-brand-mark">BS</div>
+    <main className="flex min-h-screen items-center justify-center bg-canvas px-5 py-10">
+      <section className="w-full max-w-md rounded-xl border border-hairline bg-surface p-6 sm:p-8">
+        <div className="mb-6 flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand text-sm font-semibold text-white">
+            BS
+          </div>
           <div>
-            <div style={{ fontWeight: 900, fontSize: '1.1rem', color: '#1b4d3e' }}>
-              BOHRA SPHERE
-            </div>
-            <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748b' }}>
-              Dawat Operations & Governance Portal
+            <div className="text-sm font-semibold tracking-tight text-ink">Bohra Sphere</div>
+            <div className="text-xs font-medium text-muted">
+              Dawat Operations & Governance
             </div>
           </div>
         </div>
 
-        <h1 style={{ margin: '0 0 0.4rem', fontSize: '1.45rem', fontWeight: 800, color: '#0f172a' }}>
-          Administrator Sign In
-        </h1>
-        <p style={{ margin: '0 0 1.5rem', fontSize: '0.9rem', color: '#475569', lineHeight: 1.5 }}>
-          Restricted to authorized community administrators. Every session and configuration change
-          is recorded in the audit log.
-        </p>
+        <div className="mb-6">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+            Administrator Sign In
+          </h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-muted">
+            Restricted to authorized community administrators. Every session and configuration
+            change is recorded in the audit log.
+          </p>
+        </div>
 
         <LoginForm nextPath={nextPath} initialError={params.error} />
 
-        <div
-          style={{
-            marginTop: '1.5rem',
-            paddingTop: '1rem',
-            borderTop: '1px solid #e2e8f0',
-            fontSize: '0.78rem',
-            color: '#64748b',
-            display: 'flex',
-            justifyContent: 'space-between',
-          }}
-        >
-          <span>Default dev seed: admin@bohrasphere.com</span>
-          <a href="/" style={{ color: '#1b4d3e', fontWeight: 700, textDecoration: 'none' }}>
-            Public Site →
-          </a>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-4 text-xs text-muted">
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck size={16} className="text-slate-500" />
+            <span>Seed: admin@bohrasphere.com</span>
+          </span>
+          <Link href="/" className="font-medium text-ink hover:underline">
+            Public Site
+          </Link>
         </div>
       </section>
     </main>

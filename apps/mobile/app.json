@@ -24,7 +24,14 @@
       "package": "com.codingbbq.bohrasphere"
     },
     "plugins": [
-      "expo-font"
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/kanz-al-marjaan-webfont.ttf"
+          ]
+        }
+      ]
     ]
   }
 }

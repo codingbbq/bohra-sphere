@@ -8,15 +8,15 @@ export default async function AdminTasbeehPage(): Promise<React.JSX.Element> {
   const catalog = await adminServerFetch<AdminTasbeehItem[]>('/admin/tasbeeh', token, []);
 
   return (
-    <div>
-      <div className="admin-page-header">
-        <div>
-          <h1 className="admin-page-title">📿 Tasbeeh & Daily Amal Catalog</h1>
-          <p className="admin-page-subtitle">
-            Curate occasion-based dhikr presets, verify RTL Arabic script with diacritics, and
-            spotlight Today’s Featured Tasbeeh on user Home screens.
-          </p>
-        </div>
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          Tasbeeh & Daily Amal Catalog
+        </h1>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          Curate occasion-based dhikr presets, verify RTL Arabic script with diacritics, and
+          spotlight Today’s Featured Tasbeeh on user Home screens.
+        </p>
       </div>
 
       <TasbeehCatalogManager initialItems={catalog} />

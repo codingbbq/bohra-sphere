@@ -3,11 +3,18 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  AlertCircle,
+  CheckCircle2,
+  Megaphone,
+  Plus,
+} from 'lucide-react';
+import {
   ExperienceZone,
   FeatureFlagItem,
   FeatureFlagState,
 } from '@bohra-sphere/shared-types';
 import { adminClientRequest } from '../../../../lib/admin-client';
+import { cn } from '../../../../lib/cn';
 
 interface Props {
   initialFlags: FeatureFlagItem[];
@@ -20,17 +27,17 @@ const ZONE_META: Record<
   SACRED: {
     title: 'Sacred Zone Modules',
     subtitle: 'Reverent worship, Fatemi prayer timings, Qaiyaam Sharif, and Deedar journal.',
-    badgeClass: 'badge-green',
+    badgeClass: 'bg-emerald-50 text-emerald-800',
   },
   GAME: {
     title: 'Game & Habit Zone Modules',
     subtitle: 'Celebratory streaks, Ziyarat Safar Passport, Dua Dariya, and Quiz.',
-    badgeClass: 'badge-amber',
+    badgeClass: 'bg-amber-50 text-amber-800',
   },
   NEUTRAL: {
     title: 'Neutral Community Zone Modules',
     subtitle: 'Community gatherings, Darees/Majlis RSVP invites, and utilities.',
-    badgeClass: 'badge-cyan',
+    badgeClass: 'bg-slate-100 text-slate-700',
   },
 };
 
@@ -66,7 +73,7 @@ export function FeatureFlagsManager({ initialFlags }: Props): React.JSX.Element 
       setFlags((prev) => prev.map((f) => (f.key === key ? updated : f)));
       setFeedback({
         type: 'success',
-        text: `Saved '${updated.label}' (${updated.state}) — mobile & web clients will reflect this immediately.`,
+        text: `Saved '${updated.label}' (${updated.state}) — mobile and web clients will reflect this immediately.`,
       });
       router.refresh();
     } catch (err) {
@@ -88,15 +95,23 @@ export function FeatureFlagsManager({ initialFlags }: Props): React.JSX.Element 
   const zones: ExperienceZone[] = ['SACRED', 'GAME', 'NEUTRAL'];
 
   return (
-    <div>
+    <div className="flex flex-col gap-5">
       {feedback && (
         <div
           role="status"
-          className={`admin-alert ${
-            feedback.type === 'success' ? 'admin-alert-success' : 'admin-alert-error'
-          }`}
+          className={cn(
+            'flex items-center gap-2.5 rounded-xl border p-3.5 text-sm font-medium',
+            feedback.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-red-200 bg-red-50 text-red-800',
+          )}
         >
-          {feedback.text}
+          {feedback.type === 'success' ? (
+            <CheckCircle2 size={20} className="shrink-0 text-emerald-700" />
+          ) : (
+            <AlertCircle size={20} className="shrink-0 text-red-700" />
+          )}
+          <span>{feedback.text}</span>
         </div>
       )}
 
@@ -106,18 +121,28 @@ export function FeatureFlagsManager({ initialFlags }: Props): React.JSX.Element 
         const meta = ZONE_META[zone];
 
         return (
-          <section key={zone} className="admin-card" style={{ marginBottom: '1.25rem' }}>
-            <div style={{ marginBottom: '1rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <h2 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 800 }}>{meta.title}</h2>
-                <span className={`admin-badge ${meta.badgeClass}`}>{zone}</span>
+          <section
+            key={zone}
+            className="rounded-xl border border-hairline bg-surface p-5"
+          >
+            <div className="mb-4">
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-lg font-semibold tracking-tight text-ink">
+                  {meta.title}
+                </h2>
+                <span
+                  className={cn(
+                    'rounded-full px-2.5 py-0.5 text-xs font-medium',
+                    meta.badgeClass,
+                  )}
+                >
+                  {zone}
+                </span>
               </div>
-              <p style={{ margin: '0.25rem 0 0', fontSize: '0.84rem', color: '#64748b' }}>
-                {meta.subtitle}
-              </p>
+              <p className="mt-1 text-sm text-muted">{meta.subtitle}</p>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <div className="flex flex-col gap-3">
               {zoneFlags.map((flag) => {
                 const isBusy = busyKey === flag.key;
                 const isBannerOpen = editingBannerKey === flag.key;
@@ -125,90 +150,43 @@ export function FeatureFlagsManager({ initialFlags }: Props): React.JSX.Element 
                 return (
                   <div
                     key={flag.key}
-                    style={{
-                      border: '1.5px solid #e2e8f0',
-                      borderRadius: '12px',
-                      padding: '1rem 1.15rem',
-                      backgroundColor: flag.state === 'DISABLED' ? '#f8fafc' : '#ffffff',
-                    }}
+                    className={cn(
+                      'rounded-xl border border-hairline p-4 transition-colors',
+                      flag.state === 'DISABLED' ? 'bg-canvas' : 'bg-surface',
+                    )}
                   >
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'flex-start',
-                        gap: '1rem',
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <div style={{ flex: '1 1 280px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                          <span style={{ fontWeight: 800, fontSize: '0.98rem', color: '#0f172a' }}>
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-base font-medium text-ink">
                             {flag.label}
                           </span>
-                          <code
-                            style={{
-                              fontSize: '0.73rem',
-                              backgroundColor: '#f1f5f9',
-                              padding: '0.12rem 0.45rem',
-                              borderRadius: '6px',
-                              color: '#475569',
-                            }}
-                          >
+                          <code className="rounded-md bg-canvas px-2 py-0.5 text-xs text-muted">
                             {flag.key}
                           </code>
                           {flag.hasBottomTab && (
-                            <span className="admin-badge badge-purple">Bottom Tab</span>
+                            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                              Bottom Tab
+                            </span>
                           )}
                         </div>
-                        <p
-                          style={{
-                            margin: '0.3rem 0 0',
-                            fontSize: '0.85rem',
-                            color: '#475569',
-                            lineHeight: 1.45,
-                          }}
-                        >
+                        <p className="mt-1 text-sm leading-relaxed text-muted">
                           {flag.description}
                         </p>
                         {flag.maintenanceMessage && (
-                          <div
-                            style={{
-                              marginTop: '0.5rem',
-                              fontSize: '0.8rem',
-                              color: '#92400e',
-                              backgroundColor: '#fffbeb',
-                              border: '1px solid #fde68a',
-                              padding: '0.35rem 0.65rem',
-                              borderRadius: '8px',
-                              display: 'inline-block',
-                            }}
-                          >
-                            📢 Banner: {flag.maintenanceMessage}
+                          <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800">
+                            <Megaphone size={14} className="shrink-0 text-amber-700" />
+                            <span>Banner: {flag.maintenanceMessage}</span>
                           </div>
                         )}
                       </div>
 
-                      {/* Controls */}
-                      <div
-                        style={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'flex-end',
-                          gap: '0.6rem',
-                        }}
-                      >
+                      <div className="flex flex-col items-end gap-3">
                         {/* 3-State Segmented Control */}
                         <div
                           role="group"
                           aria-label={`Visibility state for ${flag.label}`}
-                          style={{
-                            display: 'inline-flex',
-                            backgroundColor: '#f1f5f9',
-                            padding: '3px',
-                            borderRadius: '10px',
-                            gap: '3px',
-                          }}
+                          className="inline-flex rounded-lg border border-hairline bg-canvas p-1"
                         >
                           {(
                             [
@@ -218,30 +196,22 @@ export function FeatureFlagsManager({ initialFlags }: Props): React.JSX.Element 
                             ] as const
                           ).map((opt) => {
                             const active = flag.state === opt.state;
-                            const bg =
-                              !active
-                                ? 'transparent'
-                                : opt.state === 'ENABLED'
-                                  ? '#1b4d3e'
-                                  : opt.state === 'ADMIN_PREVIEW'
-                                    ? '#d97706'
-                                    : '#475569';
                             return (
                               <button
                                 key={opt.state}
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => handleStateClick(flag, opt.state)}
-                                style={{
-                                  border: 'none',
-                                  borderRadius: '8px',
-                                  padding: '0.4rem 0.72rem',
-                                  fontSize: '0.78rem',
-                                  fontWeight: 800,
-                                  cursor: isBusy ? 'wait' : 'pointer',
-                                  backgroundColor: bg,
-                                  color: active ? '#ffffff' : '#475569',
-                                }}
+                                className={cn(
+                                  'min-h-touch rounded-md px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50',
+                                  active
+                                    ? opt.state === 'ENABLED'
+                                      ? 'bg-brand text-white'
+                                      : opt.state === 'ADMIN_PREVIEW'
+                                        ? 'bg-cobalt text-white'
+                                        : 'bg-slate-700 text-white'
+                                    : 'text-muted hover:text-ink',
+                                )}
                               >
                                 {opt.label}
                               </button>
@@ -249,19 +219,9 @@ export function FeatureFlagsManager({ initialFlags }: Props): React.JSX.Element 
                           })}
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                          <label
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.45rem',
-                              fontSize: '0.8rem',
-                              fontWeight: 700,
-                              color: '#334155',
-                              cursor: 'pointer',
-                            }}
-                          >
-                            <span>Show on Home Screen</span>
+                        <div className="flex items-center gap-4">
+                          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink">
+                            <span>Show on Home</span>
                             <button
                               type="button"
                               role="switch"
@@ -271,20 +231,27 @@ export function FeatureFlagsManager({ initialFlags }: Props): React.JSX.Element 
                               onClick={() =>
                                 void applyPatch(flag.key, { showOnHome: !flag.showOnHome })
                               }
-                              className={`admin-switch ${
+                              className={cn(
+                                'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50',
                                 flag.showOnHome && flag.state !== 'DISABLED'
-                                  ? 'admin-switch-on'
-                                  : 'admin-switch-off'
-                              }`}
+                                  ? 'bg-brand'
+                                  : 'bg-slate-300',
+                              )}
                             >
-                              <span className="admin-switch-knob" />
+                              <span
+                                className={cn(
+                                  'h-5 w-5 rounded-full bg-surface transition-transform',
+                                  flag.showOnHome && flag.state !== 'DISABLED'
+                                    ? 'translate-x-5'
+                                    : 'translate-x-0',
+                                )}
+                              />
                             </button>
                           </label>
 
                           <button
                             type="button"
-                            className="admin-btn admin-btn-secondary"
-                            style={{ padding: '0.3rem 0.65rem', fontSize: '0.76rem' }}
+                            className="inline-flex min-h-touch items-center gap-1 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-canvas"
                             onClick={() => {
                               if (isBannerOpen) {
                                 setEditingBannerKey(null);
@@ -294,28 +261,18 @@ export function FeatureFlagsManager({ initialFlags }: Props): React.JSX.Element 
                               }
                             }}
                           >
-                            {flag.maintenanceMessage ? 'Edit Notice' : '+ Notice'}
+                            <Plus size={14} className="text-slate-500" />
+                            <span>{flag.maintenanceMessage ? 'Edit Notice' : 'Notice'}</span>
                           </button>
                         </div>
                       </div>
                     </div>
 
                     {isBannerOpen && (
-                      <div
-                        style={{
-                          marginTop: '0.85rem',
-                          paddingTop: '0.85rem',
-                          borderTop: '1px dashed #cbd5e1',
-                          display: 'flex',
-                          gap: '0.6rem',
-                          alignItems: 'center',
-                          flexWrap: 'wrap',
-                        }}
-                      >
+                      <div className="mt-3 flex flex-wrap items-center gap-2.5 border-t border-hairline pt-3">
                         <input
                           type="text"
-                          className="admin-input"
-                          style={{ flex: 1, minWidth: '240px' }}
+                          className="min-h-touch min-w-60 flex-1 rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none"
                           placeholder="Optional notice banner shown inside the app (leave empty to clear)"
                           value={bannerDraft}
                           onChange={(e) => setBannerDraft(e.target.value)}
@@ -323,7 +280,7 @@ export function FeatureFlagsManager({ initialFlags }: Props): React.JSX.Element 
                         <button
                           type="button"
                           disabled={isBusy}
-                          className="admin-btn admin-btn-primary"
+                          className="min-h-touch rounded-lg bg-brand px-4 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
                           onClick={async () => {
                             await applyPatch(flag.key, {
                               maintenanceMessage: bannerDraft.trim() || null,
@@ -337,7 +294,7 @@ export function FeatureFlagsManager({ initialFlags }: Props): React.JSX.Element 
                           <button
                             type="button"
                             disabled={isBusy}
-                            className="admin-btn admin-btn-danger"
+                            className="min-h-touch rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-medium text-red-800 hover:bg-red-100 disabled:opacity-50"
                             onClick={async () => {
                               await applyPatch(flag.key, { maintenanceMessage: null });
                               setEditingBannerKey(null);
@@ -356,37 +313,40 @@ export function FeatureFlagsManager({ initialFlags }: Props): React.JSX.Element 
         );
       })}
 
-      {/* Confirmation Dialog before hiding a live module */}
+      {/* Confirmation Dialog */}
       {confirmDisableFlag && (
-        <div className="admin-backdrop admin-modal-center" role="dialog" aria-modal="true">
-          <div className="admin-dialog">
-            <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.15rem', fontWeight: 800 }}>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-5"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-xl border border-hairline bg-surface p-6">
+            <h3 className="text-lg font-semibold tracking-tight text-ink">
               Hide “{confirmDisableFlag.label}” for all users?
             </h3>
-            <p style={{ margin: '0 0 1.25rem', fontSize: '0.9rem', color: '#475569', lineHeight: 1.5 }}>
-              Switching this module to <strong>Hidden / Off</strong> immediately removes its{' '}
-              {confirmDisableFlag.hasBottomTab ? 'bottom navigation tab and ' : ''}Home screen entry
-              points across the app. (Tip: use <strong>Admin Preview</strong> if you still want
-              admins to see it.)
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              Switching this module to Hidden / Off immediately removes its{' '}
+              {confirmDisableFlag.hasBottomTab ? 'bottom navigation tab and ' : ''}Home screen
+              entry points across the app. Use Admin Preview if you still want admins to see it.
             </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
+            <div className="mt-5 flex justify-end gap-3">
               <button
                 type="button"
-                className="admin-btn admin-btn-secondary"
+                className="min-h-touch rounded-lg border border-hairline bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-canvas"
                 onClick={() => setConfirmDisableFlag(null)}
               >
                 Cancel
               </button>
               <button
                 type="button"
-                className="admin-btn admin-btn-danger"
+                className="min-h-touch rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-800 hover:bg-red-100"
                 onClick={() => {
                   const target = confirmDisableFlag;
                   setConfirmDisableFlag(null);
                   void applyPatch(target.key, { state: 'DISABLED' });
                 }}
               >
-                Yes, Hide Module
+                Hide Module
               </button>
             </div>
           </div>

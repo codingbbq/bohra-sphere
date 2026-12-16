@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { AlertCircle, ArrowRight } from 'lucide-react';
 
 interface Props {
   nextPath: string;
@@ -49,15 +50,19 @@ export function LoginForm({ nextPath, initialError }: Props): React.JSX.Element 
   };
 
   return (
-    <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       {error && (
-        <div role="alert" className="admin-alert admin-alert-error" style={{ marginBottom: 0 }}>
-          {error}
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800"
+        >
+          <AlertCircle size={20} className="mt-0.5 shrink-0 text-red-600" />
+          <span>{error}</span>
         </div>
       )}
 
-      <div>
-        <label htmlFor="admin-email" className="admin-label">
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="admin-email" className="text-xs font-medium uppercase tracking-wider text-muted">
           Admin Email
         </label>
         <input
@@ -65,15 +70,15 @@ export function LoginForm({ nextPath, initialError }: Props): React.JSX.Element 
           type="email"
           required
           autoComplete="email"
-          className="admin-input"
+          className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="admin@bohrasphere.com"
         />
       </div>
 
-      <div>
-        <label htmlFor="admin-password" className="admin-label">
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="admin-password" className="text-xs font-medium uppercase tracking-wider text-muted">
           Password
         </label>
         <input
@@ -81,7 +86,7 @@ export function LoginForm({ nextPath, initialError }: Props): React.JSX.Element 
           type="password"
           required
           autoComplete="current-password"
-          className="admin-input"
+          className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Enter your admin password"
@@ -91,10 +96,10 @@ export function LoginForm({ nextPath, initialError }: Props): React.JSX.Element 
       <button
         type="submit"
         disabled={loading}
-        className="admin-btn admin-btn-primary"
-        style={{ padding: '0.75rem 1.2rem', fontSize: '0.95rem', marginTop: '0.35rem' }}
+        className="mt-2 flex min-h-touch w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
       >
-        {loading ? 'Signing in...' : 'Sign In to Admin Portal'}
+        <span>{loading ? 'Signing in...' : 'Sign In to Admin Portal'}</span>
+        <ArrowRight size={20} className="text-white" />
       </button>
     </form>
   );

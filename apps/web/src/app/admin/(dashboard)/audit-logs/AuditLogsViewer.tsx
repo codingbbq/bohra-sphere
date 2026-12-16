@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { Search, X } from 'lucide-react';
 import { AdminAuditLogItem, AuditEntityType } from '@bohra-sphere/shared-types';
+import { cn } from '../../../../lib/cn';
 
 interface Props {
   initialLogs: AdminAuditLogItem[];
@@ -36,30 +38,25 @@ export function AuditLogsViewer({ initialLogs }: Props): React.JSX.Element {
   }, [initialLogs, entityFilter, search]);
 
   return (
-    <div>
-      <div
-        className="admin-card"
-        style={{
-          marginBottom: '1.25rem',
-          display: 'flex',
-          gap: '0.75rem',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-        }}
-      >
-        <input
-          type="search"
-          className="admin-input"
-          style={{ flex: '1 1 260px' }}
-          placeholder="Search summary, admin email, or action code..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-hairline bg-surface p-4">
+        <div className="relative min-w-60 flex-1">
+          <Search
+            size={16}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+          />
+          <input
+            type="search"
+            className="min-h-touch w-full rounded-lg border border-hairline bg-surface py-2 pl-9 pr-3 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none"
+            placeholder="Search summary, admin email, or action code..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
 
         <select
           aria-label="Filter audit logs by module"
-          className="admin-select"
-          style={{ width: 'auto', minWidth: '200px' }}
+          className="min-h-touch rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
           value={entityFilter}
           onChange={(e) => setEntityFilter(e.target.value as 'ALL' | AuditEntityType)}
         >
@@ -71,55 +68,57 @@ export function AuditLogsViewer({ initialLogs }: Props): React.JSX.Element {
         </select>
       </div>
 
-      <section className="admin-card" style={{ padding: 0, overflow: 'hidden' }}>
-        <div className="admin-table-wrap">
-          <table className="admin-table">
+      <section className="overflow-hidden rounded-xl border border-hairline bg-surface">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr>
-                <th>Timestamp</th>
-                <th>Actor</th>
-                <th>Module / Action</th>
-                <th>Summary</th>
-                <th style={{ textAlign: 'right' }}>Snapshot</th>
+              <tr className="border-b border-hairline bg-canvas text-xs font-medium uppercase tracking-wider text-muted">
+                <th className="px-4 py-3">Timestamp</th>
+                <th className="px-4 py-3">Actor</th>
+                <th className="px-4 py-3">Module / Action</th>
+                <th className="px-4 py-3">Summary</th>
+                <th className="px-4 py-3 text-right">Snapshot</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-hairline">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: '2.25rem', color: '#64748b' }}>
+                  <td colSpan={5} className="px-4 py-10 text-center text-sm text-muted">
                     No audit trail entries match your filter.
                   </td>
                 </tr>
               ) : (
                 filtered.map((log) => (
-                  <tr key={log.id}>
-                    <td style={{ whiteSpace: 'nowrap', fontSize: '0.8rem', color: '#475569' }}>
+                  <tr key={log.id} className="hover:bg-canvas/60">
+                    <td className="whitespace-nowrap px-4 py-3.5 align-top text-xs text-muted tabular-nums">
                       {new Date(log.createdAt).toLocaleString()}
                     </td>
-                    <td>
-                      <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>{log.adminEmail}</div>
+                    <td className="px-4 py-3.5 align-top">
+                      <div className="font-medium text-ink">{log.adminEmail}</div>
                       <span
-                        className={`admin-badge ${
-                          log.adminRole === 'SUPER_ADMIN' ? 'badge-amber' : 'badge-green'
-                        }`}
+                        className={cn(
+                          'mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium',
+                          log.adminRole === 'SUPER_ADMIN'
+                            ? 'bg-amber-50 text-amber-800'
+                            : 'bg-emerald-50 text-emerald-800',
+                        )}
                       >
                         {log.adminRole}
                       </span>
                     </td>
-                    <td>
-                      <span className="admin-badge badge-cyan">{log.entityType}</span>
-                      <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.2rem' }}>
-                        {log.action}
-                      </div>
+                    <td className="px-4 py-3.5 align-top">
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                        {log.entityType}
+                      </span>
+                      <div className="mt-1 text-xs text-muted">{log.action}</div>
                     </td>
-                    <td style={{ fontWeight: 600, color: '#0f172a' }}>{log.summary}</td>
-                    <td style={{ textAlign: 'right' }}>
+                    <td className="px-4 py-3.5 align-top font-medium text-ink">{log.summary}</td>
+                    <td className="px-4 py-3.5 text-right align-top">
                       {(log.beforeSnapshot || log.afterSnapshot) && (
                         <button
                           type="button"
                           onClick={() => setSelectedLog(log)}
-                          className="admin-btn admin-btn-secondary"
-                          style={{ padding: '0.32rem 0.65rem', fontSize: '0.76rem' }}
+                          className="min-h-touch rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-canvas"
                         >
                           Inspect Diff
                         </button>
@@ -134,73 +133,47 @@ export function AuditLogsViewer({ initialLogs }: Props): React.JSX.Element {
       </section>
 
       {selectedLog && (
-        <div className="admin-backdrop admin-modal-center" role="dialog" aria-modal="true">
-          <div className="admin-dialog" style={{ maxWidth: '780px' }}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '0.85rem',
-              }}
-            >
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-5"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-3xl rounded-xl border border-hairline bg-surface p-6">
+            <div className="mb-4 flex items-center justify-between gap-4">
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 800 }}>
+                <h3 className="text-lg font-semibold tracking-tight text-ink">
                   {selectedLog.action}
                 </h3>
-                <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                <p className="text-xs text-muted tabular-nums">
                   {selectedLog.adminEmail} · {new Date(selectedLog.createdAt).toLocaleString()}
-                </div>
+                </p>
               </div>
               <button
                 type="button"
-                className="admin-btn admin-btn-secondary"
+                aria-label="Close modal"
+                className="inline-flex min-h-touch min-w-touch items-center justify-center rounded-lg border border-hairline bg-surface text-muted hover:bg-canvas hover:text-ink"
                 onClick={() => setSelectedLog(null)}
               >
-                ✕ Close
+                <X size={20} />
               </button>
             </div>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: '0.85rem',
-                maxHeight: '420px',
-                overflowY: 'auto',
-              }}
-            >
+            <div className="grid max-h-96 grid-cols-1 gap-4 overflow-y-auto sm:grid-cols-2">
               <div>
-                <div className="admin-label">Before Snapshot</div>
-                <pre
-                  style={{
-                    backgroundColor: '#f8fafc',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: '8px',
-                    padding: '0.75rem',
-                    fontSize: '0.75rem',
-                    overflowX: 'auto',
-                    margin: 0,
-                  }}
-                >
+                <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-muted">
+                  Before Snapshot
+                </div>
+                <pre className="overflow-x-auto rounded-lg border border-hairline bg-canvas p-3 text-xs text-ink">
                   {selectedLog.beforeSnapshot
                     ? JSON.stringify(selectedLog.beforeSnapshot, null, 2)
                     : '(Created new record)'}
                 </pre>
               </div>
               <div>
-                <div className="admin-label">After Snapshot</div>
-                <pre
-                  style={{
-                    backgroundColor: '#f0fdf4',
-                    border: '1px solid #bbf7d0',
-                    borderRadius: '8px',
-                    padding: '0.75rem',
-                    fontSize: '0.75rem',
-                    overflowX: 'auto',
-                    margin: 0,
-                  }}
-                >
+                <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-muted">
+                  After Snapshot
+                </div>
+                <pre className="overflow-x-auto rounded-lg border border-hairline bg-canvas p-3 text-xs text-ink">
                   {selectedLog.afterSnapshot
                     ? JSON.stringify(selectedLog.afterSnapshot, null, 2)
                     : '(Deleted record)'}

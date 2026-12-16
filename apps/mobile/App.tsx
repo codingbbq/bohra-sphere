@@ -1,18 +1,25 @@
+import './global.css';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AppState, BackHandler, Pressable, View } from 'react-native';
 import {
-  AppState,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+} from '@expo-google-fonts/inter';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
+import {
+  Calendar as CalendarIcon,
+  CalendarCheck,
+  House,
+  MapPin,
+} from 'lucide-react-native';
+import { cssInterop } from 'nativewind';
+import {
+  SafeAreaProvider,
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import {
   AdminUserProfile,
   CommunityEventItem,
@@ -25,6 +32,7 @@ import {
   ImportGuestInput,
   PublicQaiyaamOverview,
   ResolvedClientFeatureFlagsResponse,
+  RsvpStatus,
   SalatName,
   WORLDWIDE_ZIYARATS,
   ZiyaratSite,
@@ -63,7 +71,6 @@ import {
   fetchZiyaratVisitsRequest,
   getInitialOfflineZiyaratVisits,
 } from './src/api/ziyaratApi';
-import { EventsHubModal } from './src/components/events/EventsHubModal';
 import { HabitDetailModal } from './src/components/habits/HabitDetailModal';
 import { NewHabitModal } from './src/components/habits/NewHabitModal';
 import {
@@ -71,18 +78,63 @@ import {
   TasbeehCounterModal,
   TasbeehPreset,
 } from './src/components/home/TasbeehCounterModal';
+import { AppText } from './src/components/ui/AppText';
+import { ScreenHeader } from './src/components/ui/ScreenHeader';
+import { cn } from './src/components/ui/cn';
+import { AccountScreen } from './src/screens/AccountScreen';
 import { CalendarScreen } from './src/screens/CalendarScreen';
+import { CreateEventScreen } from './src/screens/CreateEventScreen';
+import { EventComposeMessageScreen } from './src/screens/EventComposeMessageScreen';
+import { EventDashboardScreen } from './src/screens/EventDashboardScreen';
+import { EventPickContactsScreen } from './src/screens/EventPickContactsScreen';
+import { EventsListScreen } from './src/screens/EventsListScreen';
 import { HabitsScreen } from './src/screens/HabitsScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { TasbeehLibraryScreen } from './src/screens/TasbeehLibraryScreen';
+import { ZiyaratLogVisitScreen } from './src/screens/ZiyaratLogVisitScreen';
 import { ZiyaratScreen } from './src/screens/ZiyaratScreen';
+import { ZiyaratSiteDetailScreen } from './src/screens/ZiyaratSiteDetailScreen';
+import { hapticSelection } from './src/services/haptics';
+import { ICON_SIZE, TOKENS } from './src/theme/tokens';
 
-type AppTab = 'home' | 'calendar' | 'habits' | 'ziyarat' | 'tasbeeh';
+cssInterop(SafeAreaView, { className: 'style' });
 
-export default function App() {
-  const [activeTab, setActiveTab] = useState<AppTab>('home');
+type PrimaryTab = 'home' | 'calendar' | 'events' | 'ziyarat';
+
+type AppRoute =
+  | { name: PrimaryTab }
+  | { name: 'habits' }
+  | { name: 'tasbeeh' }
+  | { name: 'account' }
+  | { name: 'event-create'; defaultIsoDate?: string; origin: PrimaryTab }
+  | { name: 'event-detail'; eventId: string }
+  | {
+      name: 'event-contacts';
+      eventId: string;
+      fromWizard?: boolean;
+      onlyPending?: boolean;
+    }
+  | {
+      name: 'event-compose';
+      eventId: string;
+      selectedGuestIds: string[];
+      fromWizard?: boolean;
+    }
+  | { name: 'ziyarat-detail'; siteId: string }
+  | { name: 'ziyarat-log-visit'; siteId: string };
+
+const TOP_LEVEL_TABS = new Set<AppRoute['name']>([
+  'home',
+  'calendar',
+  'events',
+  'ziyarat',
+]);
+
+function AppContent(): React.JSX.Element {
+  const insets = useSafeAreaInsets();
+  const [route, setRoute] = useState<AppRoute>({ name: 'home' });
   const [noorPoints, setNoorPoints] = useState(390);
   const [streakDays] = useState(14);
-  const [showAccountSheet, setShowAccountSheet] = useState(false);
   const todayIso = useMemo(() => getTodayIsoDate(), []);
 
   // Tasbeeh state
@@ -95,7 +147,7 @@ export default function App() {
   const [tasbeehCount, setTasbeehCount] = useState(340);
   const [showTasbeehWindow, setShowTasbeehWindow] = useState(false);
 
-  // Live Admin Portal Config, Feature Flags & Qaiyaam Sharif state
+  // Admin Portal Config, Feature Flags & Qaiyaam Sharif state
   const [adminProfile, setAdminProfile] = useState<AdminUserProfile | null>(null);
   const [adminEmailInput, setAdminEmailInput] = useState('admin@bohrasphere.com');
   const [adminPasswordInput, setAdminPasswordInput] = useState('');
@@ -110,8 +162,11 @@ export default function App() {
   const [ziyaratSites, setZiyaratSites] = useState<ZiyaratSite[]>(() => [
     ...WORLDWIDE_ZIYARATS,
   ]);
+  const [bookmarkedSiteIds, setBookmarkedSiteIds] = useState<Record<string, boolean>>(
+    {},
+  );
 
-  // Habits & To-Do Module state
+  // Habits state
   const [habits, setHabits] = useState<HabitItem[]>(() => getInitialOfflineHabits());
   const [habitsSynced, setHabitsSynced] = useState(false);
   const [showNewHabitModal, setShowNewHabitModal] = useState(false);
@@ -124,15 +179,16 @@ export default function App() {
     getInitialOfflineZiyaratVisits(),
   );
 
-  // Community Events (Madlis / Darees / Invites) state
+  // Community Events & Invitations state
   const [communityEvents, setCommunityEvents] = useState<CommunityEventItem[]>(() =>
     getInitialOfflineEvents(),
   );
   const [eventsSynced, setEventsSynced] = useState(false);
-  const [showEventsHub, setShowEventsHub] = useState(false);
-  const [eventsDefaultDateIso, setEventsDefaultDateIso] = useState<string | undefined>(
-    undefined,
-  );
+
+  // Prayer logs shared with Calendar screen
+  const [completedSalatsByDate, setCompletedSalatsByDate] = useState<
+    Record<string, Record<string, boolean>>
+  >({});
 
   const loadHabits = useCallback(async () => {
     const res = await fetchHabitsRequest();
@@ -175,9 +231,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    loadHabits();
-    loadZiyaratVisits();
-    loadCommunityEvents();
+    void loadHabits();
+    void loadZiyaratVisits();
+    void loadCommunityEvents();
 
     void (async () => {
       const restored = await restoreMobileAdminSession();
@@ -197,11 +253,49 @@ export default function App() {
     return () => sub.remove();
   }, [loadHabits, loadZiyaratVisits, loadCommunityEvents, loadLiveAdminConfigs]);
 
-  useEffect(() => {
-    if (activeTab !== 'home' && !featureFlags.modules[activeTab]?.showTab) {
-      setActiveTab('home');
+  // Pop stack pages on Android hardware back button
+  const handleNavigateBack = useCallback((): boolean => {
+    switch (route.name) {
+      case 'event-create':
+        setRoute({ name: route.origin });
+        return true;
+      case 'event-detail':
+        setRoute({ name: 'events' });
+        return true;
+      case 'event-contacts':
+        setRoute({ name: 'event-detail', eventId: route.eventId });
+        return true;
+      case 'event-compose':
+        if (route.fromWizard) {
+          setRoute({
+            name: 'event-contacts',
+            eventId: route.eventId,
+            fromWizard: true,
+          });
+        } else {
+          setRoute({ name: 'event-detail', eventId: route.eventId });
+        }
+        return true;
+      case 'ziyarat-log-visit':
+        setRoute({ name: 'ziyarat-detail', siteId: route.siteId });
+        return true;
+      case 'ziyarat-detail':
+        setRoute({ name: 'ziyarat' });
+        return true;
+      case 'habits':
+      case 'tasbeeh':
+      case 'account':
+        setRoute({ name: 'home' });
+        return true;
+      default:
+        return false;
     }
-  }, [activeTab, featureFlags]);
+  }, [route]);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', handleNavigateBack);
+    return () => sub.remove();
+  }, [handleNavigateBack]);
 
   const handleAdminMobileSignIn = async () => {
     setAdminAuthLoading(true);
@@ -211,7 +305,7 @@ export default function App() {
       setAdminProfile(res.admin);
       setAdminPasswordInput('');
       await loadLiveAdminConfigs(res.token);
-      setAdminAuthMessage('Admin Preview Mode unlocked! Staged modules are now visible.');
+      setAdminAuthMessage('Admin Preview Mode unlocked.');
     } catch (err) {
       setAdminAuthMessage((err as Error).message);
     } finally {
@@ -236,10 +330,10 @@ export default function App() {
     [communityEvents],
   );
 
-  // Prayer logs shared with Calendar screen
-  const [completedSalatsByDate, setCompletedSalatsByDate] = useState<
-    Record<string, Record<string, boolean>>
-  >({});
+  const uniqueMazarsVisited = useMemo(
+    () => new Set(ziyaratVisits.map((v) => v.siteId)).size,
+    [ziyaratVisits],
+  );
 
   const handleToggleSalat = (isoDate: string, salat: SalatName) => {
     setCompletedSalatsByDate((prev) => {
@@ -278,7 +372,7 @@ export default function App() {
           return { ...h, logsByDate: updatedLogs };
         }),
       );
-      logHabitDateRequest(habitId, isoDate, clamped);
+      void logHabitDateRequest(habitId, isoDate, clamped);
     },
     [],
   );
@@ -290,7 +384,7 @@ export default function App() {
 
   const handleDeleteHabit = useCallback((habitId: string) => {
     setHabits((prev) => prev.filter((h) => h.id !== habitId));
-    deleteHabitRequest(habitId);
+    void deleteHabitRequest(habitId);
   }, []);
 
   const handleLogZiyaratVisit = useCallback(
@@ -304,14 +398,18 @@ export default function App() {
 
   const handleDeleteZiyaratVisit = useCallback((visitId: string) => {
     setZiyaratVisits((prev) => prev.filter((v) => v.id !== visitId));
-    deleteZiyaratVisitRequest(visitId);
+    void deleteZiyaratVisitRequest(visitId);
+  }, []);
+
+  const handleToggleBookmarkSite = useCallback((siteId: string) => {
+    setBookmarkedSiteIds((prev) => ({ ...prev, [siteId]: !prev[siteId] }));
   }, []);
 
   const handleCreateCommunityEvent = useCallback(
     async (payload: CreateCommunityEventPayload) => {
       const res = await createCommunityEventRequest(payload);
       setCommunityEvents((prev) => [res.event, ...prev]);
-      setNoorPoints((np) => np + 20);
+      setNoorPoints((np) => np + 25);
       return res.event;
     },
     [],
@@ -319,6 +417,7 @@ export default function App() {
 
   const handleDeleteCommunityEvent = useCallback(async (eventId: string) => {
     setCommunityEvents((prev) => prev.filter((e) => e.id !== eventId));
+    setRoute({ name: 'events' });
     await deleteCommunityEventRequest(eventId);
   }, []);
 
@@ -354,22 +453,69 @@ export default function App() {
     });
   };
 
-  const isDarkTab = activeTab === 'habits';
-  const uniqueMazarsVisited = new Set(ziyaratVisits.map((v) => v.siteId)).size;
+  // Resolve active entities for detail/sub-pages
+  const activeEvent = useMemo(() => {
+    if (
+      route.name === 'event-detail' ||
+      route.name === 'event-contacts' ||
+      route.name === 'event-compose'
+    ) {
+      return communityEvents.find((e) => e.id === route.eventId) || null;
+    }
+    return null;
+  }, [route, communityEvents]);
+
+  const activeZiyaratSite = useMemo(() => {
+    if (route.name === 'ziyarat-detail' || route.name === 'ziyarat-log-visit') {
+      return ziyaratSites.find((s) => s.id === route.siteId) || null;
+    }
+    return null;
+  }, [route, ziyaratSites]);
+
+  // Persistent 4-Tab Bar visibility (only on top-level tabs)
+  const showBottomTabBar = TOP_LEVEL_TABS.has(route.name);
+  const isDarkPage = route.name === 'habits';
+
+  const visibleBottomTabs = useMemo(() => {
+    const allTabs: ReadonlyArray<{
+      key: PrimaryTab;
+      label: string;
+      Icon: React.ComponentType<{ size?: number; color?: string }>;
+      enabled: boolean;
+    }> = [
+      { key: 'home', label: 'Home', Icon: House, enabled: true },
+      {
+        key: 'calendar',
+        label: 'Calendar',
+        Icon: CalendarIcon,
+        enabled: featureFlags.modules.calendar?.visible !== false,
+      },
+      {
+        key: 'events',
+        label: 'Events',
+        Icon: CalendarCheck,
+        enabled: featureFlags.modules.events_invites?.visible !== false,
+      },
+      {
+        key: 'ziyarat',
+        label: 'Ziyarat',
+        Icon: MapPin,
+        enabled: featureFlags.modules.ziyarat?.visible !== false,
+      },
+    ];
+    return allTabs.filter((t) => t.enabled);
+  }, [featureFlags]);
 
   return (
     <SafeAreaView
-      style={[
-        styles.container,
-        isDarkTab && { backgroundColor: '#0b1120' },
-        activeTab === 'ziyarat' && { backgroundColor: '#ffffff' },
-      ]}
+      edges={['top', 'left', 'right']}
+      className={cn('flex-1 flex-col', isDarkPage ? 'bg-slate-950' : 'bg-canvas')}
     >
-      <StatusBar style={isDarkTab ? 'light' : 'dark'} />
+      <StatusBar style={isDarkPage ? 'light' : 'dark'} />
 
-      {/* Main Tab Views */}
-      <View style={styles.body}>
-        {activeTab === 'home' && (
+      {/* Main Routed Page Body */}
+      <View className="flex-1">
+        {route.name === 'home' ? (
           <HomeScreen
             noorPoints={noorPoints}
             tasbeehCount={tasbeehCount}
@@ -384,35 +530,41 @@ export default function App() {
             }
             onOpenNewHabitModal={() => setShowNewHabitModal(true)}
             onOpenHabitsTrackerTab={() => {
-              if (featureFlags.modules.habits?.showTab) {
-                setActiveTab('habits');
+              if (featureFlags.modules.habits?.visible !== false) {
+                setRoute({ name: 'habits' });
               }
             }}
             onOpenHabitInsights={(habit) => setSelectedHabitIdForInsights(habit.id)}
-            onOpenTasbeehWindow={() => setShowTasbeehWindow(true)}
+            onOpenTasbeehWindow={() => {
+              if (featureFlags.modules.tasbeeh?.visible !== false) {
+                setRoute({ name: 'tasbeeh' });
+              } else {
+                setShowTasbeehWindow(true);
+              }
+            }}
             onOpenCalendarTab={() => {
-              if (featureFlags.modules.calendar?.showTab) {
-                setActiveTab('calendar');
+              if (featureFlags.modules.calendar?.visible !== false) {
+                setRoute({ name: 'calendar' });
               }
             }}
             hostedEventsCount={communityEvents.length}
             totalYesRsvps={totalYesRsvps}
-            onOpenEventsHub={() => {
-              setEventsDefaultDateIso(undefined);
-              setShowEventsHub(true);
-            }}
-            onOpenAccountSheet={() => setShowAccountSheet(true)}
+            onOpenEventsHub={() => setRoute({ name: 'events' })}
+            onOpenAccountSheet={() => setRoute({ name: 'account' })}
           />
-        )}
+        ) : null}
 
-        {activeTab === 'calendar' && (
+        {route.name === 'calendar' ? (
           <CalendarScreen
             completedSalatsByDate={completedSalatsByDate}
             onToggleSalat={handleToggleSalat}
-            onOpenEventsHub={(isoDate) => {
-              setEventsDefaultDateIso(isoDate);
-              setShowEventsHub(true);
-            }}
+            onOpenEventsHub={(isoDate) =>
+              setRoute({
+                name: 'event-create',
+                defaultIsoDate: isoDate,
+                origin: 'calendar',
+              })
+            }
             onOpenLinkedTasbeeh={(tasbeehId) => {
               const found = tasbeehPresets.find((p) => p.id === tasbeehId);
               if (found) {
@@ -422,94 +574,238 @@ export default function App() {
               setShowTasbeehWindow(true);
             }}
             onOpenZiyaratTab={() => {
-              if (featureFlags.modules.ziyarat?.showTab) {
-                setActiveTab('ziyarat');
+              if (featureFlags.modules.ziyarat?.visible !== false) {
+                setRoute({ name: 'ziyarat' });
               }
             }}
           />
-        )}
+        ) : null}
 
-        {activeTab === 'habits' && (
-          <HabitsScreen
-            habits={habits}
-            isSyncedWithApi={habitsSynced}
-            onOpenNewHabit={() => setShowNewHabitModal(true)}
-            onSelectHabitForInsights={(habit) =>
-              setSelectedHabitIdForInsights(habit.id)
+        {/* Events & Messaging Individual Pages */}
+        {route.name === 'events' ? (
+          <EventsListScreen
+            events={communityEvents}
+            isSyncedWithApi={eventsSynced}
+            onRefreshEvents={loadCommunityEvents}
+            onOpenCreateEvent={() =>
+              setRoute({ name: 'event-create', origin: 'events' })
             }
-            onUpdateTodayCount={(habitId, nextCount) =>
-              handleUpdateHabitDateCount(habitId, todayIso, nextCount)
+            onOpenEventDetail={(ev) =>
+              setRoute({ name: 'event-detail', eventId: ev.id })
             }
-            onDeleteHabit={handleDeleteHabit}
           />
-        )}
+        ) : null}
 
-        {activeTab === 'ziyarat' && (
+        {route.name === 'event-create' ? (
+          <CreateEventScreen
+            defaultIsoDate={route.defaultIsoDate}
+            onBack={() => setRoute({ name: route.origin })}
+            onCreateEvent={handleCreateCommunityEvent}
+            onContinueToContacts={(created) =>
+              setRoute({
+                name: 'event-contacts',
+                eventId: created.id,
+                fromWizard: true,
+              })
+            }
+          />
+        ) : null}
+
+        {route.name === 'event-detail' && activeEvent ? (
+          <EventDashboardScreen
+            event={activeEvent}
+            onBack={() => setRoute({ name: 'events' })}
+            onRefreshEvents={loadCommunityEvents}
+            onOpenPickContacts={(opts) =>
+              setRoute({
+                name: 'event-contacts',
+                eventId: activeEvent.id,
+                fromWizard: false,
+                onlyPending: opts?.onlyPending,
+              })
+            }
+            onOpenComposeMessage={(opts) => {
+              const targetIds = activeEvent.guests
+                .filter((g) =>
+                  opts?.onlyPending ? g.rsvpStatus === RsvpStatus.PENDING : true,
+                )
+                .map((g) => g.id);
+              setRoute({
+                name: 'event-compose',
+                eventId: activeEvent.id,
+                selectedGuestIds: targetIds,
+                fromWizard: false,
+              });
+            }}
+            onDeleteEvent={handleDeleteCommunityEvent}
+          />
+        ) : null}
+
+        {route.name === 'event-contacts' && activeEvent ? (
+          <EventPickContactsScreen
+            event={activeEvent}
+            fromWizard={route.fromWizard}
+            onlyPendingInitial={route.onlyPending}
+            onBack={() =>
+              setRoute({ name: 'event-detail', eventId: activeEvent.id })
+            }
+            onSkipToDashboard={() =>
+              setRoute({ name: 'event-detail', eventId: activeEvent.id })
+            }
+            onImportGuests={(guests) =>
+              handleImportEventGuests(activeEvent, guests)
+            }
+            onContinueToCompose={(updatedEvent, selectedIds) =>
+              setRoute({
+                name: 'event-compose',
+                eventId: updatedEvent.id,
+                selectedGuestIds: selectedIds,
+                fromWizard: route.fromWizard,
+              })
+            }
+          />
+        ) : null}
+
+        {route.name === 'event-compose' && activeEvent ? (
+          <EventComposeMessageScreen
+            event={activeEvent}
+            selectedGuestIds={route.selectedGuestIds}
+            fromWizard={route.fromWizard}
+            onBack={() => {
+              if (route.fromWizard) {
+                setRoute({
+                  name: 'event-contacts',
+                  eventId: activeEvent.id,
+                  fromWizard: true,
+                });
+              } else {
+                setRoute({ name: 'event-detail', eventId: activeEvent.id });
+              }
+            }}
+            onOpenPickContacts={() =>
+              setRoute({
+                name: 'event-contacts',
+                eventId: activeEvent.id,
+                fromWizard: route.fromWizard,
+              })
+            }
+            onOpenDashboard={() =>
+              setRoute({ name: 'event-detail', eventId: activeEvent.id })
+            }
+            onDispatchInvites={(payload) =>
+              handleDispatchEventInvites(activeEvent, payload)
+            }
+          />
+        ) : null}
+
+        {/* Ziyarat Individual Pages */}
+        {route.name === 'ziyarat' ? (
           <ZiyaratScreen
             sites={ziyaratSites}
             visits={ziyaratVisits}
-            onLogVisit={handleLogZiyaratVisit}
+            onOpenSiteDetail={(site) =>
+              setRoute({ name: 'ziyarat-detail', siteId: site.id })
+            }
             onDeleteVisit={handleDeleteZiyaratVisit}
           />
-        )}
+        ) : null}
 
-        {activeTab === 'tasbeeh' && (
-          <ScrollView contentContainerStyle={styles.placeholderScroll}>
-            <Text style={styles.pageTitle}>Tasbeeh Library</Text>
-            <Text style={styles.pageSub}>
-              Pick a tasbeeh below or open the distraction-free counter window.
-            </Text>
+        {route.name === 'ziyarat-detail' && activeZiyaratSite ? (
+          <ZiyaratSiteDetailScreen
+            site={activeZiyaratSite}
+            visitsForSite={ziyaratVisits.filter(
+              (v) => v.siteId === activeZiyaratSite.id,
+            )}
+            isBookmarked={!!bookmarkedSiteIds[activeZiyaratSite.id]}
+            onToggleBookmark={handleToggleBookmarkSite}
+            onBack={() => setRoute({ name: 'ziyarat' })}
+            onOpenLogVisit={(site) =>
+              setRoute({ name: 'ziyarat-log-visit', siteId: site.id })
+            }
+            onDeleteVisit={handleDeleteZiyaratVisit}
+          />
+        ) : null}
 
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => setShowTasbeehWindow(true)}
-              style={styles.launchCounterHero}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={styles.launchHeroTag}>ACTIVE TASBEEH</Text>
-                <Text style={styles.launchHeroTitle}>{activeTasbeeh.title}</Text>
-                <Text style={styles.launchHeroProgress}>
-                  {tasbeehCount} / {activeTasbeeh.goal} counts · 🔥 {streakDays}-day
-                  streak
-                </Text>
-              </View>
-              <View style={styles.openPill}>
-                <Text style={styles.openPillText}>OPEN ›</Text>
-              </View>
-            </TouchableOpacity>
+        {route.name === 'ziyarat-log-visit' && activeZiyaratSite ? (
+          <ZiyaratLogVisitScreen
+            site={activeZiyaratSite}
+            onBack={() =>
+              setRoute({ name: 'ziyarat-detail', siteId: activeZiyaratSite.id })
+            }
+            onSubmitVisit={handleLogZiyaratVisit}
+          />
+        ) : null}
 
-            {tasbeehPresets.map((preset) => {
-              const selected = preset.id === activeTasbeeh.id;
-              return (
-                <TouchableOpacity
-                  key={preset.id}
-                  onPress={() => {
-                    setActiveTasbeeh(preset);
-                    setTasbeehCount(0);
-                    setShowTasbeehWindow(true);
-                  }}
-                  style={[styles.presetCard, selected && styles.presetCardSelected]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.presetTitle}>{preset.title}</Text>
-                    <Text style={styles.presetSub}>{preset.subtitle}</Text>
-                    <Text style={styles.presetMeta}>
-                      {preset.occasion} · Goal: {preset.goal}×
-                    </Text>
-                  </View>
-                  {selected && (
-                    <View style={styles.currentChip}>
-                      <Text style={styles.currentChipText}>Current</Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        )}
+        {/* Non-Tab Modules Opened as Normal Pages from Home */}
+        {route.name === 'habits' ? (
+          <View className="flex-1 flex-col bg-slate-950">
+            <ScreenHeader
+              title="Daily Habits"
+              subtitle="Streaks & 6-month consistency"
+              onBack={() => setRoute({ name: 'home' })}
+            />
+            <View className="flex-1">
+              <HabitsScreen
+                habits={habits}
+                isSyncedWithApi={habitsSynced}
+                onOpenNewHabit={() => setShowNewHabitModal(true)}
+                onSelectHabitForInsights={(habit) =>
+                  setSelectedHabitIdForInsights(habit.id)
+                }
+                onUpdateTodayCount={(habitId, nextCount) =>
+                  handleUpdateHabitDateCount(habitId, todayIso, nextCount)
+                }
+                onDeleteHabit={handleDeleteHabit}
+              />
+            </View>
+          </View>
+        ) : null}
+
+        {route.name === 'tasbeeh' ? (
+          <TasbeehLibraryScreen
+            presets={tasbeehPresets}
+            activeTasbeeh={activeTasbeeh}
+            tasbeehCount={tasbeehCount}
+            streakDays={streakDays}
+            onOpenCounter={() => setShowTasbeehWindow(true)}
+            onSelectPreset={(preset) => {
+              setActiveTasbeeh(preset);
+              setTasbeehCount(0);
+              setShowTasbeehWindow(true);
+            }}
+            onBack={() => setRoute({ name: 'home' })}
+          />
+        ) : null}
+
+        {route.name === 'account' ? (
+          <AccountScreen
+            noorPoints={noorPoints}
+            streakDays={streakDays}
+            uniqueMazarsVisited={uniqueMazarsVisited}
+            totalMazars={ziyaratSites.length}
+            totalZiyaratVisits={ziyaratVisits.length}
+            showZiyaratLink={featureFlags.modules.ziyarat?.visible !== false}
+            showHabitsLink={featureFlags.modules.habits?.visible !== false}
+            showTasbeehLink={featureFlags.modules.tasbeeh?.visible !== false}
+            adminProfile={adminProfile}
+            adminEmailInput={adminEmailInput}
+            adminPasswordInput={adminPasswordInput}
+            adminAuthLoading={adminAuthLoading}
+            adminAuthMessage={adminAuthMessage}
+            onChangeAdminEmail={setAdminEmailInput}
+            onChangeAdminPassword={setAdminPasswordInput}
+            onAdminSignIn={handleAdminMobileSignIn}
+            onAdminSignOut={handleAdminMobileSignOut}
+            onSyncAdminConfigs={() => loadLiveAdminConfigs()}
+            onOpenZiyarat={() => setRoute({ name: 'ziyarat' })}
+            onOpenHabits={() => setRoute({ name: 'habits' })}
+            onOpenTasbeeh={() => setRoute({ name: 'tasbeeh' })}
+            onBack={() => setRoute({ name: 'home' })}
+          />
+        ) : null}
       </View>
 
-      {/* Modals */}
+      {/* Remaining Scoped Modals (Habits & Distraction-Free Tasbeeh Counter) */}
       <NewHabitModal
         visible={showNewHabitModal}
         onClose={() => setShowNewHabitModal(false)}
@@ -539,447 +835,56 @@ export default function App() {
         streakDays={streakDays}
       />
 
-      <EventsHubModal
-        visible={showEventsHub}
-        events={communityEvents}
-        isSyncedWithApi={eventsSynced}
-        defaultCreateDateIso={eventsDefaultDateIso}
-        onClose={() => setShowEventsHub(false)}
-        onRefreshEvents={loadCommunityEvents}
-        onCreateEvent={handleCreateCommunityEvent}
-        onDeleteEvent={handleDeleteCommunityEvent}
-        onImportGuests={handleImportEventGuests}
-        onDispatchInvites={handleDispatchEventInvites}
-      />
-
-      {/* Account Quick Sheet */}
-      <Modal
-        visible={showAccountSheet}
-        animationType="slide"
-        onRequestClose={() => setShowAccountSheet(false)}
-      >
-        <SafeAreaView style={styles.accountModal}>
-          <KeyboardAvoidingView
-            style={{ flex: 1 }}
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          >
-            <View style={styles.accountHeader}>
-              <Text style={styles.pageTitle}>My Account</Text>
-              <TouchableOpacity
-                onPress={() => setShowAccountSheet(false)}
-                style={styles.closeBtn}
+      {/* Persistent 4-Tab Bottom Navigation Bar (Visible on Top-Level Pages Only) */}
+      {showBottomTabBar ? (
+        <View
+          className="flex-row border-t border-hairline bg-surface pt-1.5"
+          style={{ paddingBottom: Math.max(insets.bottom, 8) }}
+        >
+          {visibleBottomTabs.map(({ key, label, Icon }) => {
+            const active = route.name === key;
+            return (
+              <Pressable
+                key={key}
+                onPress={() => {
+                  hapticSelection();
+                  setRoute({ name: key });
+                }}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                className="min-h-touch flex-1 flex-col items-center justify-center gap-1"
               >
-                <Text style={styles.closeBtnText}>✕</Text>
-              </TouchableOpacity>
-            </View>
-            <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-              <View style={styles.starterCard}>
-                <Text style={styles.starterBigStat}>Idrish Bhai</Text>
-                <Text style={styles.starterDesc}>
-                  Saifee Mahal Jamaat · Mumbai · ✨ {noorPoints} Noor Points · 🔥{' '}
-                  {streakDays}-day streak
-                </Text>
-              </View>
-
-              {featureFlags.modules.ziyarat?.showTab && (
-                <TouchableOpacity
-                  onPress={() => {
-                    setShowAccountSheet(false);
-                    setActiveTab('ziyarat');
-                  }}
-                  style={styles.starterCard}
+                <Icon
+                  size={ICON_SIZE}
+                  color={active ? TOKENS.ink : TOKENS.muted}
+                />
+                <AppText
+                  weight="medium"
+                  className={cn('text-xs', active ? 'text-ink' : 'text-muted')}
                 >
-                  <Text style={styles.starterBadge}>SAFAR PASSPORT</Text>
-                  <Text style={styles.starterBigStat}>
-                    {uniqueMazarsVisited} of {ziyaratSites.length} Global Mazars
-                    Visited ›
-                  </Text>
-                  <Text style={styles.starterDesc}>
-                    {ziyaratVisits.length} total visits logged · Tap to view stamps &
-                    badges
-                  </Text>
-                </TouchableOpacity>
-              )}
-
-              {/* Admin Preview Mode & Live Config Sync Card */}
-              <View
-                style={[
-                  styles.starterCard,
-                  adminProfile
-                    ? { borderColor: '#f59e0b', backgroundColor: '#fffbeb' }
-                    : undefined,
-                ]}
-              >
-                <Text style={styles.starterBadge}>
-                  🛡️ ADMIN PREVIEW MODE (SECURE STORE JWT)
-                </Text>
-                {adminProfile ? (
-                  <>
-                    <Text style={styles.starterBigStat}>
-                      {adminProfile.displayName} ({adminProfile.role})
-                    </Text>
-                    <Text style={styles.starterDesc}>
-                      Signed in as {adminProfile.email}. Staged ADMIN_PREVIEW modules from
-                      /admin are unlocked on this device.
-                    </Text>
-                    <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-                      <TouchableOpacity
-                        onPress={() => void loadLiveAdminConfigs()}
-                        style={{
-                          backgroundColor: '#1b4d3e',
-                          paddingHorizontal: 14,
-                          paddingVertical: 10,
-                          borderRadius: 12,
-                        }}
-                      >
-                        <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 12.5 }}>
-                          ↻ Sync Admin Config
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => void handleAdminMobileSignOut()}
-                        style={{
-                          backgroundColor: '#fee2e2',
-                          paddingHorizontal: 14,
-                          paddingVertical: 10,
-                          borderRadius: 12,
-                        }}
-                      >
-                        <Text style={{ color: '#991b1b', fontWeight: '800', fontSize: 12.5 }}>
-                          Sign Out
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  </>
-                ) : (
-                  <>
-                    <Text style={styles.starterBigStat}>Test Staged Admin Modules</Text>
-                    <Text style={styles.starterDesc}>
-                      Sign in with your /admin credentials to preview ADMIN_PREVIEW feature
-                      flags on your phone.
-                    </Text>
-                    <TextInput
-                      value={adminEmailInput}
-                      onChangeText={setAdminEmailInput}
-                      autoCapitalize="none"
-                      keyboardType="email-address"
-                      placeholder="admin@bohrasphere.com"
-                      placeholderTextColor="#9ca3af"
-                      style={{
-                        borderWidth: 1.5,
-                        borderColor: '#d1d5db',
-                        borderRadius: 10,
-                        paddingHorizontal: 12,
-                        paddingVertical: 9,
-                        marginTop: 10,
-                        backgroundColor: '#ffffff',
-                        fontSize: 13.5,
-                      }}
-                    />
-                    <TextInput
-                      value={adminPasswordInput}
-                      onChangeText={setAdminPasswordInput}
-                      secureTextEntry
-                      placeholder="Admin password"
-                      placeholderTextColor="#9ca3af"
-                      style={{
-                        borderWidth: 1.5,
-                        borderColor: '#d1d5db',
-                        borderRadius: 10,
-                        paddingHorizontal: 12,
-                        paddingVertical: 9,
-                        marginTop: 8,
-                        backgroundColor: '#ffffff',
-                        fontSize: 13.5,
-                      }}
-                    />
-                    <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-                      <TouchableOpacity
-                        disabled={adminAuthLoading}
-                        onPress={() => void handleAdminMobileSignIn()}
-                        style={{
-                          backgroundColor: '#1b4d3e',
-                          paddingHorizontal: 16,
-                          paddingVertical: 10,
-                          borderRadius: 12,
-                        }}
-                      >
-                        <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 12.5 }}>
-                          {adminAuthLoading ? 'Signing In...' : 'Unlock Admin Preview'}
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => void loadLiveAdminConfigs()}
-                        style={{
-                          backgroundColor: '#e5e7eb',
-                          paddingHorizontal: 14,
-                          paddingVertical: 10,
-                          borderRadius: 12,
-                        }}
-                      >
-                        <Text style={{ color: '#111827', fontWeight: '800', fontSize: 12.5 }}>
-                          ↻ Refresh Flags
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  </>
-                )}
-                {adminAuthMessage ? (
-                  <Text
-                    style={{
-                      marginTop: 8,
-                      fontSize: 12,
-                      fontWeight: '700',
-                      color: '#1b4d3e',
-                    }}
-                  >
-                    {adminAuthMessage}
-                  </Text>
-                ) : null}
-              </View>
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </SafeAreaView>
-      </Modal>
-
-      {/* Dynamic Bottom Navigation Menu driven by Feature Flags */}
-      <View
-        style={[
-          styles.bottomNav,
-          isDarkTab && {
-            backgroundColor: '#0f172a',
-            borderTopColor: '#1e293b',
-          },
-        ]}
-      >
-        {(
-          [
-            { key: 'home', icon: '🏠', label: 'Home' },
-            { key: 'calendar', icon: '📅', label: 'Calendar' },
-            { key: 'habits', icon: '✅', label: 'Habits' },
-            { key: 'ziyarat', icon: '🕋', label: 'Ziyarat' },
-            { key: 'tasbeeh', icon: '📿', label: 'Tasbeeh' },
-          ] as const
-        )
-          .filter(
-            (tab) =>
-              tab.key === 'home' || featureFlags.modules[tab.key]?.showTab !== false,
-          )
-          .map((tab) => {
-          const isActive = activeTab === tab.key;
-          return (
-            <TouchableOpacity
-              key={tab.key}
-              activeOpacity={0.75}
-              style={[
-                styles.navItem,
-                isActive && styles.navItemActive,
-                isActive && isDarkTab && { borderTopColor: '#34d399' },
-              ]}
-              onPress={() => setActiveTab(tab.key)}
-            >
-              <Text style={styles.navIcon}>{tab.icon}</Text>
-              <Text
-                style={[
-                  styles.navLabel,
-                  isActive && styles.navLabelActive,
-                  isDarkTab && { color: isActive ? '#34d399' : '#64748b' },
-                ]}
-              >
-                {tab.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+                  {label}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f6f7f6',
-  },
-  body: {
-    flex: 1,
-  },
-  placeholderScroll: {
-    padding: 18,
-    paddingBottom: 96,
-  },
-  pageTitle: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#1b4d3e',
-  },
-  pageSub: {
-    fontSize: 13,
-    color: '#6b7280',
-    marginTop: 4,
-    marginBottom: 16,
-    lineHeight: 19,
-  },
-  launchCounterHero: {
-    backgroundColor: '#1b4d3e',
-    borderRadius: 20,
-    padding: 18,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  launchHeroTag: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#95d5b2',
-    letterSpacing: 0.7,
-  },
-  launchHeroTitle: {
-    fontSize: 19,
-    fontWeight: '900',
-    color: '#ffffff',
-    marginTop: 3,
-  },
-  launchHeroProgress: {
-    fontSize: 12.5,
-    color: '#d8f3dc',
-    marginTop: 4,
-    fontWeight: '600',
-  },
-  openPill: {
-    backgroundColor: '#f4a261',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-  },
-  openPillText: {
-    color: '#1b4d3e',
-    fontSize: 12,
-    fontWeight: '900',
-  },
-  presetCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: 2,
-    borderColor: '#e5e7eb',
-    marginBottom: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  presetCardSelected: {
-    borderColor: '#1b4d3e',
-  },
-  presetTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#111827',
-  },
-  presetSub: {
-    fontSize: 12,
-    color: '#6b7280',
-    marginTop: 3,
-  },
-  presetMeta: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#2d6a4f',
-    marginTop: 5,
-  },
-  currentChip: {
-    backgroundColor: '#d8f3dc',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  currentChipText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#1b4d3e',
-  },
-  accountModal: {
-    flex: 1,
-    backgroundColor: '#f6f7f6',
-    padding: 20,
-  },
-  accountHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#e5e7eb',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeBtnText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#111827',
-  },
-  starterCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 18,
-    padding: 18,
-    borderWidth: 2,
-    borderColor: '#e5e7eb',
-    marginBottom: 12,
-  },
-  starterBadge: {
-    fontSize: 10.5,
-    fontWeight: '900',
-    color: '#d97706',
-    letterSpacing: 0.6,
-    marginBottom: 4,
-  },
-  starterBigStat: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: '#111827',
-  },
-  starterDesc: {
-    fontSize: 13,
-    color: '#6b7280',
-    marginTop: 5,
-    lineHeight: 19,
-  },
-  bottomNav: {
-    flexDirection: 'row',
-    backgroundColor: '#ffffff',
-    borderTopWidth: 1,
-    borderTopColor: '#e5e7eb',
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 68,
-    paddingBottom: 4,
-  },
-  navItem: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  navItemActive: {
-    borderTopWidth: 3,
-    borderTopColor: '#1b4d3e',
-  },
-  navIcon: {
-    fontSize: 18,
-  },
-  navLabel: {
-    fontSize: 10.5,
-    color: '#9ca3af',
-    fontWeight: '700',
-    marginTop: 2,
-  },
-  navLabelActive: {
-    color: '#1b4d3e',
-    fontWeight: '900',
-  },
-});
+export default function App(): React.JSX.Element {
+  useFonts({
+    Inter: Inter_400Regular,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    AlKanz: require('./assets/fonts/kanz-al-marjaan-webfont.ttf'),
+  });
+
+  return (
+    <SafeAreaProvider>
+      <AppContent />
+    </SafeAreaProvider>
+  );
+}

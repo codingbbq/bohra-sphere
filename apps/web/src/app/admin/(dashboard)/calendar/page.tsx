@@ -17,15 +17,15 @@ export default async function AdminCalendarPage(): Promise<React.JSX.Element> {
   ]);
 
   return (
-    <div>
-      <div className="admin-page-header">
-        <div>
-          <h1 className="admin-page-title">🗓️ Fatemi Calendar & Miqaats Manager</h1>
-          <p className="admin-page-subtitle">
-            Track upcoming Misri observances in advance, enrich days with public historical & Amal
-            guidance, attach private admin preparation notes, and show or hide any day live.
-          </p>
-        </div>
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          Fatemi Calendar & Miqaats
+        </h1>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          Track upcoming Misri observances in advance, enrich days with public historical and Amal
+          guidance, attach private admin notes, and show or hide any day live.
+        </p>
       </div>
 
       <CalendarMiqaatsManager

@@ -2,8 +2,10 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { AlertCircle, CheckCircle2, UserPlus } from 'lucide-react';
 import { AdminRole, AdminUserProfile } from '@bohra-sphere/shared-types';
 import { adminClientRequest } from '../../../../lib/admin-client';
+import { cn } from '../../../../lib/cn';
 
 interface Props {
   initialAccounts: AdminUserProfile[];
@@ -79,45 +81,46 @@ export function AdminTeamManager({ initialAccounts, currentAdminId }: Props): Re
   };
 
   return (
-    <div>
+    <div className="flex flex-col gap-5">
       {feedback && (
         <div
           role="status"
-          className={`admin-alert ${
-            feedback.type === 'success' ? 'admin-alert-success' : 'admin-alert-error'
-          }`}
+          className={cn(
+            'flex items-center gap-2.5 rounded-xl border p-3.5 text-sm font-medium',
+            feedback.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-red-200 bg-red-50 text-red-800',
+          )}
         >
-          {feedback.text}
+          {feedback.type === 'success' ? (
+            <CheckCircle2 size={20} className="shrink-0 text-emerald-700" />
+          ) : (
+            <AlertCircle size={20} className="shrink-0 text-red-700" />
+          )}
+          <span>{feedback.text}</span>
         </div>
       )}
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
-          gap: '1.25rem',
-        }}
-      >
-        {/* Create New Admin Form */}
-        <section className="admin-card">
-          <h3 style={{ margin: '0 0 0.3rem', fontSize: '1.08rem', fontWeight: 800 }}>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        {/* Provision New Admin Form */}
+        <section className="rounded-xl border border-hairline bg-surface p-5">
+          <h2 className="text-lg font-semibold tracking-tight text-ink">
             Provision New Administrator
-          </h3>
-          <p style={{ margin: '0 0 1rem', fontSize: '0.82rem', color: '#64748b' }}>
-            Regular <strong>ADMIN</strong> accounts can manage Feature Flags, Calendar, Ziyarat, and
-            Tasbeeh, while Qaiyaam Sharif submissions require second-admin approval.
+          </h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted">
+            Regular ADMIN accounts manage Feature Flags, Calendar, Ziyarat, and Tasbeeh, while
+            Qaiyaam Sharif submissions require second-admin approval.
           </p>
 
-          <form
-            onSubmit={handleCreate}
-            style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}
-          >
+          <form onSubmit={handleCreate} className="mt-4 flex flex-col gap-4">
             <div>
-              <label className="admin-label">Display Name *</label>
+              <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                Display Name *
+              </label>
               <input
                 type="text"
                 required
-                className="admin-input"
+                className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="e.g. Mufaddal Bhai (Moderator)"
@@ -125,11 +128,13 @@ export function AdminTeamManager({ initialAccounts, currentAdminId }: Props): Re
             </div>
 
             <div>
-              <label className="admin-label">Email Address *</label>
+              <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                Email Address *
+              </label>
               <input
                 type="email"
                 required
-                className="admin-input"
+                className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="moderator@bohrasphere.com"
@@ -137,12 +142,14 @@ export function AdminTeamManager({ initialAccounts, currentAdminId }: Props): Re
             </div>
 
             <div>
-              <label className="admin-label">Initial Password (min 8 chars) *</label>
+              <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                Initial Password (min 8 chars) *
+              </label>
               <input
                 type="password"
                 required
                 minLength={8}
-                className="admin-input"
+                className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Minimum 8 characters"
@@ -150,9 +157,11 @@ export function AdminTeamManager({ initialAccounts, currentAdminId }: Props): Re
             </div>
 
             <div>
-              <label className="admin-label">Role</label>
+              <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                Role
+              </label>
               <select
-                className="admin-select"
+                className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                 value={role}
                 onChange={(e) => setRole(e.target.value as AdminRole)}
               >
@@ -161,42 +170,49 @@ export function AdminTeamManager({ initialAccounts, currentAdminId }: Props): Re
               </select>
             </div>
 
-            <button type="submit" disabled={creating} className="admin-btn admin-btn-primary">
-              {creating ? 'Creating...' : 'Create Admin Account'}
+            <button
+              type="submit"
+              disabled={creating}
+              className="mt-1 inline-flex min-h-touch items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+            >
+              <UserPlus size={18} />
+              <span>{creating ? 'Creating...' : 'Create Admin Account'}</span>
             </button>
           </form>
         </section>
 
         {/* Accounts List */}
-        <section className="admin-card" style={{ padding: 0, overflow: 'hidden' }}>
-          <div className="admin-table-wrap">
-            <table className="admin-table">
+        <section className="overflow-hidden rounded-xl border border-hairline bg-surface">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr>
-                  <th>Administrator</th>
-                  <th>Role</th>
-                  <th>Active</th>
-                  <th>Last Login</th>
+                <tr className="border-b border-hairline bg-canvas text-xs font-medium uppercase tracking-wider text-muted">
+                  <th className="px-4 py-3">Administrator</th>
+                  <th className="px-4 py-3">Role</th>
+                  <th className="px-4 py-3">Active</th>
+                  <th className="px-4 py-3">Last Login</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-hairline">
                 {accounts.map((acc) => {
                   const isSelf = acc.id === currentAdminId;
                   return (
-                    <tr key={acc.id} style={{ opacity: acc.isActive ? 1 : 0.55 }}>
-                      <td>
-                        <div style={{ fontWeight: 800 }}>
+                    <tr
+                      key={acc.id}
+                      className={cn('hover:bg-canvas/60', !acc.isActive && 'opacity-55')}
+                    >
+                      <td className="px-4 py-3.5 align-top">
+                        <div className="font-medium text-ink">
                           {acc.displayName} {isSelf ? '(You)' : ''}
                         </div>
-                        <div style={{ fontSize: '0.78rem', color: '#64748b' }}>{acc.email}</div>
+                        <div className="mt-0.5 text-xs text-muted">{acc.email}</div>
                       </td>
 
-                      <td>
+                      <td className="px-4 py-3.5 align-top">
                         <select
                           aria-label={`Role for ${acc.email}`}
                           disabled={isSelf || busyId === acc.id}
-                          className="admin-select"
-                          style={{ padding: '0.3rem 0.5rem', fontSize: '0.8rem', width: 'auto' }}
+                          className="min-h-touch rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-xs font-medium text-ink focus:border-brand focus:outline-none disabled:opacity-50"
                           value={acc.role}
                           onChange={(e) =>
                             void handlePatch(acc, { role: e.target.value as AdminRole })
@@ -207,7 +223,7 @@ export function AdminTeamManager({ initialAccounts, currentAdminId }: Props): Re
                         </select>
                       </td>
 
-                      <td>
+                      <td className="px-4 py-3.5 align-top">
                         <button
                           type="button"
                           role="switch"
@@ -215,15 +231,21 @@ export function AdminTeamManager({ initialAccounts, currentAdminId }: Props): Re
                           aria-label={`Active status for ${acc.email}`}
                           disabled={isSelf || busyId === acc.id}
                           onClick={() => void handlePatch(acc, { isActive: !acc.isActive })}
-                          className={`admin-switch ${
-                            acc.isActive ? 'admin-switch-on' : 'admin-switch-off'
-                          }`}
+                          className={cn(
+                            'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-40',
+                            acc.isActive ? 'bg-brand' : 'bg-slate-300',
+                          )}
                         >
-                          <span className="admin-switch-knob" />
+                          <span
+                            className={cn(
+                              'h-5 w-5 rounded-full bg-surface transition-transform',
+                              acc.isActive ? 'translate-x-5' : 'translate-x-0',
+                            )}
+                          />
                         </button>
                       </td>
 
-                      <td style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                      <td className="px-4 py-3.5 align-top text-xs text-muted tabular-nums">
                         {acc.lastLoginAt ? new Date(acc.lastLoginAt).toLocaleString() : 'Never'}
                       </td>
                     </tr>

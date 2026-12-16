@@ -3,6 +3,16 @@
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  AlertCircle,
+  Calendar,
+  CheckCircle2,
+  Lock,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
   AdminMiqaatItem,
   AdminTasbeehItem,
   AdminZiyaratSiteItem,
@@ -15,6 +25,7 @@ import {
   UpsertAdminMiqaatPayload,
 } from '@bohra-sphere/shared-types';
 import { adminClientRequest } from '../../../../lib/admin-client';
+import { cn } from '../../../../lib/cn';
 
 interface Props {
   initialMiqaats: AdminMiqaatItem[];
@@ -59,8 +70,10 @@ export function CalendarMiqaatsManager({
   const [viewMode, setViewMode] = useState<ViewMode>('HORIZON_90');
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
-  const [visibilityFilter, setVisibilityFilter] = useState<'ALL' | 'VISIBLE' | 'HIDDEN' | 'MISSING_DETAILS'>('ALL');
-  const [selectedMonth, setSelectedMonth] = useState<number>(0); // 0 = All 12 months in Master view
+  const [visibilityFilter, setVisibilityFilter] = useState<
+    'ALL' | 'VISIBLE' | 'HIDDEN' | 'MISSING_DETAILS'
+  >('ALL');
+  const [selectedMonth, setSelectedMonth] = useState<number>(0);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -141,15 +154,19 @@ export function CalendarMiqaatsManager({
     try {
       if (form.scheduleType === 'GREGORIAN_OVERRIDE' && form.overrideGregorianIso) {
         const m = gregorianToMisri(form.overrideGregorianIso);
-        return `Gregorian ${form.overrideGregorianIso} → ${m.day} ${m.monthName} ${m.year}H`;
+        return `Gregorian ${form.overrideGregorianIso} -> ${m.day} ${m.monthName} ${m.year}H`;
       }
       const targetYear =
         form.scheduleType === 'YEAR_SPECIFIC' ? form.hijriYear : todayMisri.year;
-      const g = misriToGregorian(targetYear, form.hijriMonth, Math.min(30, Math.max(1, form.hijriDay)));
+      const g = misriToGregorian(
+        targetYear,
+        form.hijriMonth,
+        Math.min(30, Math.max(1, form.hijriDay)),
+      );
       const monthLabel = MISRI_MONTHS[form.hijriMonth - 1]?.name ?? '';
       return form.scheduleType === 'RECURRING'
         ? `Repeats every ${form.hijriDay} ${monthLabel} (${targetYear}H falls on ${g.isoDate})`
-        : `${form.hijriDay} ${monthLabel} ${targetYear}H → Gregorian ${g.isoDate}`;
+        : `${form.hijriDay} ${monthLabel} ${targetYear}H -> Gregorian ${g.isoDate}`;
     } catch {
       return '';
     }
@@ -207,7 +224,7 @@ export function CalendarMiqaatsManager({
       setItems((prev) => prev.map((x) => (x.id === item.id ? updated : x)));
       setFeedback({
         type: 'success',
-        text: `'${updated.title}' is now ${updated.isActive ? 'VISIBLE' : 'HIDDEN'} on user calendars.`,
+        text: `'${updated.title}' is now ${updated.isActive ? 'visible' : 'hidden'} on user calendars.`,
       });
       router.refresh();
     } catch (err) {
@@ -305,38 +322,30 @@ export function CalendarMiqaatsManager({
   };
 
   return (
-    <div>
+    <div className="flex flex-col gap-5">
       {feedback && (
         <div
           role="status"
-          className={`admin-alert ${
-            feedback.type === 'success' ? 'admin-alert-success' : 'admin-alert-error'
-          }`}
+          className={cn(
+            'flex items-center gap-2.5 rounded-xl border p-3.5 text-sm font-medium',
+            feedback.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-red-200 bg-red-50 text-red-800',
+          )}
         >
-          {feedback.text}
+          {feedback.type === 'success' ? (
+            <CheckCircle2 size={20} className="shrink-0 text-emerald-700" />
+          ) : (
+            <AlertCircle size={20} className="shrink-0 text-red-700" />
+          )}
+          <span>{feedback.text}</span>
         </div>
       )}
 
-      {/* Top Controls Bar */}
-      <div
-        className="admin-card"
-        style={{
-          marginBottom: '1.25rem',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.9rem',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '0.75rem',
-            flexWrap: 'wrap',
-          }}
-        >
-          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+      {/* Controls Bar */}
+      <div className="flex flex-col gap-3 rounded-xl border border-hairline bg-surface p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
             {(
               [
                 { id: 'HORIZON_30', label: 'Next 30 Days' },
@@ -349,34 +358,46 @@ export function CalendarMiqaatsManager({
                 key={tab.id}
                 type="button"
                 onClick={() => setViewMode(tab.id)}
-                className={`admin-btn ${
-                  viewMode === tab.id ? 'admin-btn-primary' : 'admin-btn-secondary'
-                }`}
+                className={cn(
+                  'min-h-touch rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors',
+                  viewMode === tab.id
+                    ? 'bg-brand text-white'
+                    : 'border border-hairline bg-surface text-muted hover:text-ink',
+                )}
               >
                 {tab.label}
               </button>
             ))}
           </div>
 
-          <button type="button" onClick={openCreateDrawer} className="admin-btn admin-btn-primary">
-            ＋ Add Calendar Day / Miqaat
+          <button
+            type="button"
+            onClick={openCreateDrawer}
+            className="inline-flex min-h-touch items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:opacity-90"
+          >
+            <Plus size={18} className="text-white" />
+            <span>Add Calendar Day</span>
           </button>
         </div>
 
-        {/* Search & Filters */}
-        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <input
-            type="search"
-            className="admin-input"
-            style={{ flex: '1 1 240px' }}
-            placeholder="Search Miqaat title, Urus location, or admin prep notes..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+        <div className="flex flex-wrap gap-3">
+          <div className="relative min-w-60 flex-1">
+            <Search
+              size={16}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+            />
+            <input
+              type="search"
+              className="min-h-touch w-full rounded-lg border border-hairline bg-surface py-2 pl-9 pr-3 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none"
+              placeholder="Search Miqaat title, Urus location, or prep notes..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+
           <select
             aria-label="Filter by category"
-            className="admin-select"
-            style={{ width: 'auto', minWidth: '150px' }}
+            className="min-h-touch rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
           >
@@ -387,14 +408,12 @@ export function CalendarMiqaatsManager({
               </option>
             ))}
           </select>
+
           <select
             aria-label="Filter by visibility or details status"
-            className="admin-select"
-            style={{ width: 'auto', minWidth: '185px' }}
+            className="min-h-touch rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
             value={visibilityFilter}
-            onChange={(e) =>
-              setVisibilityFilter(e.target.value as typeof visibilityFilter)
-            }
+            onChange={(e) => setVisibilityFilter(e.target.value as typeof visibilityFilter)}
           >
             <option value="ALL">All Visibility ({items.length})</option>
             <option value="VISIBLE">Visible on UI Only</option>
@@ -405,8 +424,7 @@ export function CalendarMiqaatsManager({
           {viewMode === 'MASTER_12M' && (
             <select
               aria-label="Filter by Misri Month"
-              className="admin-select"
-              style={{ width: 'auto', minWidth: '190px' }}
+              className="min-h-touch rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(Number(e.target.value))}
             >
@@ -422,23 +440,23 @@ export function CalendarMiqaatsManager({
       </div>
 
       {/* Table */}
-      <section className="admin-card" style={{ padding: 0, overflow: 'hidden' }}>
-        <div className="admin-table-wrap">
-          <table className="admin-table">
+      <section className="overflow-hidden rounded-xl border border-hairline bg-surface">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr>
-                <th>Countdown</th>
-                <th>Misri & Gregorian Date</th>
-                <th>Occasion & Details Status</th>
-                <th>Category / Tier</th>
-                <th>Show on UI</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
+              <tr className="border-b border-hairline bg-canvas text-xs font-medium uppercase tracking-wider text-muted">
+                <th className="px-4 py-3">Countdown</th>
+                <th className="px-4 py-3">Misri & Gregorian Date</th>
+                <th className="px-4 py-3">Occasion & Details</th>
+                <th className="px-4 py-3">Category</th>
+                <th className="px-4 py-3">Show on UI</th>
+                <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-hairline">
               {filteredItems.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', padding: '2.25rem', color: '#64748b' }}>
+                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-muted">
                     No calendar days match your current filter.
                   </td>
                 </tr>
@@ -449,79 +467,76 @@ export function CalendarMiqaatsManager({
                   const isBusy = busyId === item.id;
 
                   return (
-                    <tr key={item.id} style={{ opacity: item.isActive ? 1 : 0.62 }}>
-                      <td>
+                    <tr
+                      key={item.id}
+                      className={cn('hover:bg-canvas/60', !item.isActive && 'opacity-60')}
+                    >
+                      <td className="px-4 py-3.5 align-top">
                         <span
-                          className={`admin-badge ${
-                            item.daysUntilNext < 0
-                              ? 'badge-slate'
-                              : item.daysUntilNext === 0
-                                ? 'badge-green'
-                                : item.daysUntilNext <= 14
-                                  ? 'badge-amber'
-                                  : 'badge-slate'
-                          }`}
+                          className={cn(
+                            'inline-block rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums',
+                            item.daysUntilNext === 0
+                              ? 'bg-emerald-50 text-emerald-800'
+                              : item.daysUntilNext > 0 && item.daysUntilNext <= 14
+                                ? 'bg-amber-50 text-amber-800'
+                                : 'bg-slate-100 text-slate-700',
+                          )}
                         >
                           {item.daysUntilNext < 0
                             ? `${Math.abs(item.daysUntilNext)}d ago`
                             : item.daysUntilNext === 0
-                              ? 'TODAY'
+                              ? 'Today'
                               : `In ${item.daysUntilNext}d`}
                         </span>
-                        <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '0.2rem' }}>
+                        <div className="mt-1 text-xs text-muted">
                           {item.overrideGregorianIso || item.hijriYear ? 'One-off' : 'Annual'}
                         </div>
                       </td>
 
-                      <td>
-                        <div style={{ fontWeight: 800, color: '#1b4d3e', fontSize: '0.88rem' }}>
+                      <td className="px-4 py-3.5 align-top tabular-nums">
+                        <div className="font-medium text-ink">
                           {item.nextOccurrenceHijriFormatted}
                         </div>
-                        <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                        <div className="mt-0.5 text-xs text-muted">
                           {item.nextOccurrenceIso}
                         </div>
                       </td>
 
-                      <td style={{ maxWidth: '370px' }}>
-                        <div style={{ fontWeight: 800, color: '#0f172a' }}>{item.title}</div>
+                      <td className="max-w-sm px-4 py-3.5 align-top">
+                        <div className="font-medium text-ink">{item.title}</div>
                         {item.subtitle && (
-                          <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '0.15rem' }}>
-                            {item.subtitle}
-                          </div>
+                          <div className="mt-0.5 text-xs text-muted">{item.subtitle}</div>
                         )}
-                        <div
-                          style={{
-                            display: 'flex',
-                            gap: '0.4rem',
-                            flexWrap: 'wrap',
-                            marginTop: '0.35rem',
-                          }}
-                        >
-                          {hasPublicDetails ? (
-                            <span className="admin-badge badge-green">✓ Public Details Ready</span>
-                          ) : (
-                            <span className="admin-badge badge-slate">No Public Details</span>
-                          )}
-                          {hasAdminNotes && (
-                            <span className="admin-badge badge-amber">🔒 Prep Note</span>
-                          )}
-                        </div>
-                      </td>
-
-                      <td>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', alignItems: 'flex-start' }}>
-                          <span className="admin-badge badge-cyan">{item.category}</span>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
                           <span
-                            className={`admin-badge ${
-                              item.importance === 'MAJOR' ? 'badge-amber' : 'badge-slate'
-                            }`}
+                            className={cn(
+                              'rounded-full px-2 py-0.5 text-xs font-medium',
+                              hasPublicDetails
+                                ? 'bg-emerald-50 text-emerald-800'
+                                : 'bg-slate-100 text-slate-700',
+                            )}
                           >
-                            {item.importance}
+                            {hasPublicDetails ? 'Public Details Ready' : 'No Public Details'}
                           </span>
+                          {hasAdminNotes && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                              <Lock size={12} />
+                              <span>Prep Note</span>
+                            </span>
+                          )}
                         </div>
                       </td>
 
-                      <td>
+                      <td className="px-4 py-3.5 align-top">
+                        <div className="flex flex-col items-start gap-1">
+                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                            {item.category}
+                          </span>
+                          <span className="text-xs text-muted">{item.importance}</span>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3.5 align-top">
                         <button
                           type="button"
                           role="switch"
@@ -529,31 +544,38 @@ export function CalendarMiqaatsManager({
                           aria-label={`Show ${item.title} on user calendar`}
                           disabled={isBusy}
                           onClick={() => void handleToggleVisibility(item)}
-                          className={`admin-switch ${
-                            item.isActive ? 'admin-switch-on' : 'admin-switch-off'
-                          }`}
+                          className={cn(
+                            'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50',
+                            item.isActive ? 'bg-brand' : 'bg-slate-300',
+                          )}
                         >
-                          <span className="admin-switch-knob" />
+                          <span
+                            className={cn(
+                              'h-5 w-5 rounded-full bg-surface transition-transform',
+                              item.isActive ? 'translate-x-5' : 'translate-x-0',
+                            )}
+                          />
                         </button>
                       </td>
 
-                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <button
-                          type="button"
-                          onClick={() => openEditDrawer(item)}
-                          className="admin-btn admin-btn-secondary"
-                          style={{ padding: '0.38rem 0.7rem', marginRight: '0.4rem' }}
-                        >
-                          Details / Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDelete(item)}
-                          className="admin-btn admin-btn-danger"
-                          style={{ padding: '0.38rem 0.65rem' }}
-                        >
-                          Delete
-                        </button>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right align-top">
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openEditDrawer(item)}
+                            className="min-h-touch rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-canvas"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Delete ${item.title}`}
+                            onClick={() => setConfirmDelete(item)}
+                            className="inline-flex min-h-touch min-w-touch items-center justify-center rounded-lg border border-red-200 bg-red-50 p-2 text-red-700 hover:bg-red-100"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -566,33 +588,43 @@ export function CalendarMiqaatsManager({
 
       {/* Slide-Over Editor Drawer */}
       {drawerOpen && (
-        <div className="admin-backdrop" role="dialog" aria-modal="true">
-          <form onSubmit={handleSaveForm} className="admin-drawer">
-            <div className="admin-drawer-header">
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-ink/40"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleSaveForm}
+            className="flex h-screen w-full max-w-2xl flex-col border-l border-hairline bg-surface"
+          >
+            <div className="flex items-center justify-between gap-4 border-b border-hairline px-6 py-4">
               <div>
-                <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800 }}>
+                <h2 className="text-lg font-semibold tracking-tight text-ink">
                   {form.id ? 'Edit Calendar Day & Details' : 'Add Calendar Day / Miqaat'}
                 </h2>
-                <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                <p className="text-xs text-muted">
                   Configure Misri date, visibility, public Amal details, and private admin notes
-                </div>
+                </p>
               </div>
               <button
                 type="button"
-                className="admin-btn admin-btn-secondary"
+                aria-label="Close drawer"
+                className="inline-flex min-h-touch min-w-touch items-center justify-center rounded-lg border border-hairline bg-surface text-muted hover:bg-canvas hover:text-ink"
                 onClick={() => setDrawerOpen(false)}
               >
-                ✕ Close
+                <X size={20} />
               </button>
             </div>
 
-            <div className="admin-drawer-body">
+            <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-6">
               <div>
-                <label className="admin-label">Occasion Title *</label>
+                <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                  Occasion Title *
+                </label>
                 <input
                   type="text"
                   required
-                  className="admin-input"
+                  className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
                   placeholder="e.g. Milad Mubarak Syedna Mufaddal Saifuddin TUS"
@@ -600,21 +632,25 @@ export function CalendarMiqaatsManager({
               </div>
 
               <div>
-                <label className="admin-label">Subtitle / Short Context</label>
+                <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                  Subtitle / Short Context
+                </label>
                 <input
                   type="text"
-                  className="admin-input"
+                  className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                   value={form.subtitle}
                   onChange={(e) => setForm({ ...form, subtitle: e.target.value })}
                   placeholder="e.g. 20th Shawwal al-Mukarram · 53rd Dai al-Mutlaq"
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="admin-label">Category</label>
+                  <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                    Category
+                  </label>
                   <select
-                    className="admin-select"
+                    className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                     value={form.category}
                     onChange={(e) =>
                       setForm({ ...form, category: e.target.value as MiqaatCategory })
@@ -629,9 +665,11 @@ export function CalendarMiqaatsManager({
                 </div>
 
                 <div>
-                  <label className="admin-label">Importance Tier</label>
+                  <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                    Importance Tier
+                  </label>
                   <select
-                    className="admin-select"
+                    className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                     value={form.importance}
                     onChange={(e) =>
                       setForm({ ...form, importance: e.target.value as MiqaatImportance })
@@ -646,18 +684,13 @@ export function CalendarMiqaatsManager({
                 </div>
               </div>
 
-              {/* Recurrence / Date Anchor */}
-              <div
-                style={{
-                  padding: '0.95rem',
-                  borderRadius: '11px',
-                  backgroundColor: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                }}
-              >
-                <label className="admin-label">Date Schedule Rule</label>
+              {/* Date Anchor */}
+              <div className="rounded-xl border border-hairline bg-canvas p-4">
+                <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                  Date Schedule Rule
+                </label>
                 <select
-                  className="admin-select"
+                  className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                   value={form.scheduleType}
                   onChange={(e) =>
                     setForm({
@@ -672,12 +705,14 @@ export function CalendarMiqaatsManager({
                 </select>
 
                 {form.scheduleType === 'GREGORIAN_OVERRIDE' ? (
-                  <div style={{ marginTop: '0.75rem' }}>
-                    <label className="admin-label">Exact Gregorian Date</label>
+                  <div className="mt-3">
+                    <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                      Exact Gregorian Date
+                    </label>
                     <input
                       type="date"
                       required
-                      className="admin-input"
+                      className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink tabular-nums focus:border-brand focus:outline-none"
                       value={form.overrideGregorianIso}
                       onChange={(e) =>
                         setForm({ ...form, overrideGregorianIso: e.target.value })
@@ -685,19 +720,13 @@ export function CalendarMiqaatsManager({
                     />
                   </div>
                 ) : (
-                  <div
-                    style={{
-                      marginTop: '0.75rem',
-                      display: 'grid',
-                      gridTemplateColumns:
-                        form.scheduleType === 'YEAR_SPECIFIC' ? '1.3fr 0.8fr 0.9fr' : '1.5fr 0.8fr',
-                      gap: '0.65rem',
-                    }}
-                  >
-                    <div>
-                      <label className="admin-label">Misri Month</label>
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className={form.scheduleType === 'YEAR_SPECIFIC' ? '' : 'sm:col-span-2'}>
+                      <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                        Misri Month
+                      </label>
                       <select
-                        className="admin-select"
+                        className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                         value={form.hijriMonth}
                         onChange={(e) => setForm({ ...form, hijriMonth: Number(e.target.value) })}
                       >
@@ -709,26 +738,30 @@ export function CalendarMiqaatsManager({
                       </select>
                     </div>
                     <div>
-                      <label className="admin-label">Misri Day (1–30)</label>
+                      <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                        Misri Day (1-30)
+                      </label>
                       <input
                         type="number"
                         min={1}
                         max={30}
                         required
-                        className="admin-input"
+                        className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink tabular-nums focus:border-brand focus:outline-none"
                         value={form.hijriDay}
                         onChange={(e) => setForm({ ...form, hijriDay: Number(e.target.value) })}
                       />
                     </div>
                     {form.scheduleType === 'YEAR_SPECIFIC' && (
                       <div>
-                        <label className="admin-label">Hijri Year</label>
+                        <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                          Hijri Year
+                        </label>
                         <input
                           type="number"
                           min={1400}
                           max={1550}
                           required
-                          className="admin-input"
+                          className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink tabular-nums focus:border-brand focus:outline-none"
                           value={form.hijriYear}
                           onChange={(e) =>
                             setForm({ ...form, hijriYear: Number(e.target.value) })
@@ -740,91 +773,85 @@ export function CalendarMiqaatsManager({
                 )}
 
                 {liveConvertedPreview && (
-                  <div
-                    style={{
-                      marginTop: '0.6rem',
-                      fontSize: '0.8rem',
-                      fontWeight: 700,
-                      color: '#1b4d3e',
-                    }}
-                  >
-                    📅 {liveConvertedPreview}
+                  <div className="mt-3 flex items-center gap-1.5 text-xs font-medium text-ink tabular-nums">
+                    <Calendar size={14} className="text-slate-500" />
+                    <span>{liveConvertedPreview}</span>
                   </div>
                 )}
               </div>
 
-              {/* Public User-Facing Details */}
-              <div
-                style={{
-                  padding: '1rem',
-                  borderRadius: '11px',
-                  backgroundColor: '#f0fdf4',
-                  border: '1.5px solid #bbf7d0',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.85rem',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontWeight: 800, fontSize: '0.9rem', color: '#166534' }}>
-                    🌍 Public Details (Shown to Users on Mobile & Web)
+              {/* Public Details */}
+              <div className="flex flex-col gap-3.5 rounded-xl border border-hairline bg-surface p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium uppercase tracking-wider text-ink">
+                    Public Details (Visible to Users)
                   </span>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', fontWeight: 700 }}>
-                    <span>Visible on UI</span>
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink">
                     <input
                       type="checkbox"
                       checked={form.isActive}
                       onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+                      className="h-4 w-4 rounded border-hairline text-brand"
                     />
+                    <span>Visible on UI</span>
                   </label>
                 </div>
 
                 <div>
-                  <label className="admin-label">Historical Significance & Description</label>
+                  <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                    Historical Significance & Description
+                  </label>
                   <textarea
-                    className="admin-textarea"
+                    rows={3}
+                    className="w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                     value={form.description}
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
-                    placeholder="Explain the significance, history, or community observance details shown when a user taps this calendar day..."
+                    placeholder="Explain the significance or community observance details..."
                   />
                 </div>
 
                 <div>
-                  <label className="admin-label">Recommended Amal / Wazaif Guidance</label>
+                  <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                    Recommended Amal / Wazaif Guidance
+                  </label>
                   <textarea
-                    className="admin-textarea"
-                    style={{ minHeight: '66px' }}
+                    rows={2}
+                    className="w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                     value={form.recommendedAmal}
                     onChange={(e) => setForm({ ...form, recommendedAmal: e.target.value })}
                     placeholder="e.g. Recite Surah Yasin, 100x Salawat, or special Miqaat dua..."
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="admin-label">Linked Tasbeeh Shortcut</label>
+                    <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                      Linked Tasbeeh
+                    </label>
                     <select
-                      className="admin-select"
+                      className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                       value={form.linkedTasbeehId}
                       onChange={(e) => setForm({ ...form, linkedTasbeehId: e.target.value })}
                     >
-                      <option value="">— None —</option>
+                      <option value="">None</option>
                       {tasbeehOptions.map((t) => (
                         <option key={t.id} value={t.id}>
-                          {t.title} ({t.recommendedCount}×)
+                          {t.title} ({t.recommendedCount}x)
                         </option>
                       ))}
                     </select>
                   </div>
 
                   <div>
-                    <label className="admin-label">Linked Ziyarat Shrine</label>
+                    <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted">
+                      Linked Ziyarat Shrine
+                    </label>
                     <select
-                      className="admin-select"
+                      className="min-h-touch w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                       value={form.linkedZiyaratSlug}
                       onChange={(e) => setForm({ ...form, linkedZiyaratSlug: e.target.value })}
                     >
-                      <option value="">— None —</option>
+                      <option value="">None</option>
                       {ziyaratOptions.map((z) => (
                         <option key={z.slug} value={z.slug}>
                           {z.name} ({z.city})
@@ -835,39 +862,40 @@ export function CalendarMiqaatsManager({
                 </div>
               </div>
 
-              {/* Private Admin-Only Prep Notes */}
-              <div
-                style={{
-                  padding: '1rem',
-                  borderRadius: '11px',
-                  backgroundColor: '#fffbeb',
-                  border: '1.5px solid #fde68a',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
-                  <label className="admin-label" style={{ color: '#92400e', margin: 0 }}>
-                    🔒 Internal Admin Prep Notes
+              {/* Private Admin Notes */}
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-amber-900">
+                    <Lock size={14} />
+                    <span>Internal Admin Prep Notes</span>
                   </label>
-                  <span className="admin-badge badge-amber">ADMIN-ONLY · NEVER EXPOSED TO USERS</span>
+                  <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-medium text-amber-800">
+                    Admin-Only · Never Exposed
+                  </span>
                 </div>
                 <textarea
-                  className="admin-textarea"
+                  rows={3}
+                  className="w-full rounded-lg border border-amber-200 bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
                   value={form.adminPrepNotes}
                   onChange={(e) => setForm({ ...form, adminPrepNotes: e.target.value })}
-                  placeholder="Private operational reminders for yourself/team (e.g. 'Feature Ya Husain tasbeeh 3 days prior', 'Verify Waaz timing')..."
+                  placeholder="Private operational reminders for yourself/team..."
                 />
               </div>
             </div>
 
-            <div className="admin-drawer-footer">
+            <div className="flex justify-end gap-3 border-t border-hairline bg-canvas px-6 py-4">
               <button
                 type="button"
-                className="admin-btn admin-btn-secondary"
+                className="min-h-touch rounded-lg border border-hairline bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-canvas"
                 onClick={() => setDrawerOpen(false)}
               >
                 Cancel
               </button>
-              <button type="submit" disabled={saving} className="admin-btn admin-btn-primary">
+              <button
+                type="submit"
+                disabled={saving}
+                className="min-h-touch rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+              >
                 {saving ? 'Saving...' : form.id ? 'Save Changes' : 'Create Calendar Entry'}
               </button>
             </div>
@@ -875,28 +903,32 @@ export function CalendarMiqaatsManager({
         </div>
       )}
 
-      {/* Delete Confirmation Dialog */}
+      {/* Delete Confirmation */}
       {confirmDelete && (
-        <div className="admin-backdrop admin-modal-center" role="dialog" aria-modal="true">
-          <div className="admin-dialog">
-            <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.15rem', fontWeight: 800 }}>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-5"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-xl border border-hairline bg-surface p-6">
+            <h3 className="text-lg font-semibold tracking-tight text-ink">
               Delete “{confirmDelete.title}”?
             </h3>
-            <p style={{ margin: '0 0 1.25rem', fontSize: '0.9rem', color: '#475569', lineHeight: 1.5 }}>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
               This permanently deletes the calendar entry. If you only want to suppress it
-              temporarily while keeping its notes, toggle <strong>Show on UI</strong> off instead.
+              temporarily while keeping its notes, toggle Show on UI off instead.
             </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
+            <div className="mt-5 flex justify-end gap-3">
               <button
                 type="button"
-                className="admin-btn admin-btn-secondary"
+                className="min-h-touch rounded-lg border border-hairline bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-canvas"
                 onClick={() => setConfirmDelete(null)}
               >
                 Cancel
               </button>
               <button
                 type="button"
-                className="admin-btn admin-btn-danger"
+                className="min-h-touch rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-800 hover:bg-red-100"
                 onClick={() => void handleConfirmDelete()}
               >
                 Delete Permanently
