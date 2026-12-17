@@ -250,7 +250,17 @@ function AppContent(): React.JSX.Element {
         void loadLiveAdminConfigs();
       }
     });
-    return () => sub.remove();
+
+    const pollInterval = setInterval(() => {
+      if (AppState.currentState === 'active') {
+        void loadLiveAdminConfigs();
+      }
+    }, 10000);
+
+    return () => {
+      sub.remove();
+      clearInterval(pollInterval);
+    };
   }, [loadHabits, loadZiyaratVisits, loadCommunityEvents, loadLiveAdminConfigs]);
 
   // Pop stack pages on Android hardware back button
