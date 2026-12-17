@@ -16,3 +16,11 @@ export function hapticSuccess(): void {
     // Unsupported platform
   }
 }
+
+export function hapticImpactLight(): void {
+  try {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  } catch {
+    // Unsupported platform
+  }
+}

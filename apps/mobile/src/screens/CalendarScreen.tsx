@@ -3,14 +3,24 @@ import {
   LayoutAnimation,
   Modal,
   Platform,
+  Pressable,
   ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
   UIManager,
   View,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import {
+  Calendar as CalendarIcon,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Mail,
+  MapPin,
+  Moon,
+  Plus,
+  Star,
+  X,
+} from 'lucide-react-native';
 import {
   buildGregorianMonthGrid,
   buildMisriMonthGrid,
@@ -41,6 +51,10 @@ import { CreateEventModal } from '../components/calendar/CreateEventModal';
 import { SalatHorizontalBar } from '../components/calendar/SalatHorizontalBar';
 import { ScheduleAgendaView } from '../components/calendar/ScheduleAgendaView';
 import { YearOverviewGrid } from '../components/calendar/YearOverviewGrid';
+import { AppText } from '../components/ui/AppText';
+import { cn } from '../components/ui/cn';
+import { hapticImpactLight, hapticSelection } from '../services/haptics';
+import { ICON_SIZE, TOKENS } from '../theme/tokens';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -207,9 +221,7 @@ export const CalendarScreen: React.FC<Props> = ({
 
   // Reference #2: Tapping the current/selected date shrinks the calendar to week view!
   const handlePressDayCell = (cell: CalendarDayCell) => {
-    try {
-      Haptics.selectionAsync();
-    } catch {}
+    hapticSelection();
 
     if (cell.isoDate === selectedIsoDate) {
       toggleCollapse();
@@ -222,9 +234,7 @@ export const CalendarScreen: React.FC<Props> = ({
   };
 
   const handleJumpToday = () => {
-    try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch {}
+    hapticImpactLight();
     setSelectedIsoDate(todayIso);
     syncCursorsToIso(todayIso);
     setSubView('MONTH');
@@ -302,9 +312,7 @@ export const CalendarScreen: React.FC<Props> = ({
   };
 
   const handleDeleteEvent = async (id: string) => {
-    try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    } catch {}
+    hapticImpactLight();
     await deleteEventRequest(id);
     await loadEvents();
   };
@@ -332,88 +340,116 @@ export const CalendarScreen: React.FC<Props> = ({
   ]);
 
   return (
-    <View style={styles.container}>
+    <View className="flex-1 bg-canvas">
       {/* Top Action Bar: Misri/Gregorian Switcher + Today + Add Event */}
-      <View style={styles.topControlsRow}>
-        <View style={styles.modeTogglePill}>
-          <TouchableOpacity
+      <View className="flex-row items-center justify-between px-5 pt-3 pb-2 gap-2">
+        <View className="flex-row rounded-full bg-surface border border-hairline p-1">
+          <Pressable
             onPress={() => setCalendarMode('MISRI')}
-            style={[
-              styles.modeSegment,
-              calendarMode === 'MISRI' && styles.modeSegmentActive,
-            ]}
+            className={cn(
+              'flex-row items-center gap-1.5 rounded-full px-3 py-1.5',
+              calendarMode === 'MISRI' && 'bg-brand',
+            )}
           >
-            <Text
-              style={[
-                styles.modeSegmentText,
-                calendarMode === 'MISRI' && styles.modeSegmentTextActive,
-              ]}
+            <Moon
+              size={14}
+              color={calendarMode === 'MISRI' ? TOKENS.surface : TOKENS.muted}
+            />
+            <AppText
+              className={cn(
+                'text-xs font-inter-medium',
+                calendarMode === 'MISRI' ? 'text-white' : 'text-ink',
+              )}
             >
-              🌙 Misri
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
+              Misri
+            </AppText>
+          </Pressable>
+          <Pressable
             onPress={() => setCalendarMode('GREGORIAN')}
-            style={[
-              styles.modeSegment,
-              calendarMode === 'GREGORIAN' && styles.modeSegmentActive,
-            ]}
+            className={cn(
+              'flex-row items-center gap-1.5 rounded-full px-3 py-1.5',
+              calendarMode === 'GREGORIAN' && 'bg-brand',
+            )}
           >
-            <Text
-              style={[
-                styles.modeSegmentText,
-                calendarMode === 'GREGORIAN' && styles.modeSegmentTextActive,
-              ]}
+            <CalendarIcon
+              size={14}
+              color={calendarMode === 'GREGORIAN' ? TOKENS.surface : TOKENS.muted}
+            />
+            <AppText
+              className={cn(
+                'text-xs font-inter-medium',
+                calendarMode === 'GREGORIAN' ? 'text-white' : 'text-ink',
+              )}
             >
-              📅 Gregorian
-            </Text>
-          </TouchableOpacity>
+              Gregorian
+            </AppText>
+          </Pressable>
         </View>
 
-        <View style={styles.rightQuickActions}>
+        <View className="flex-row items-center gap-2">
           {onOpenEventsHub && (
-            <TouchableOpacity
+            <Pressable
               onPress={() => onOpenEventsHub(selectedIsoDate)}
-              style={styles.invitesBtn}
+              hitSlop={8}
+              className="min-h-touch flex-row items-center gap-1.5 rounded-full bg-surface border border-hairline px-3 py-1.5 active:opacity-75"
             >
-              <Text style={styles.invitesBtnText}>✉️ Invites</Text>
-            </TouchableOpacity>
+              <Mail size={14} color={TOKENS.muted} />
+              <AppText className="text-xs font-inter-medium text-ink">
+                Invites
+              </AppText>
+            </Pressable>
           )}
 
-          <TouchableOpacity onPress={handleJumpToday} style={styles.todayBtn}>
-            <Text style={styles.todayBtnText}>Today</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => setShowCreateModal(true)}
-            style={styles.plusBtn}
+          <Pressable
+            onPress={handleJumpToday}
+            hitSlop={8}
+            className="min-h-touch rounded-full bg-surface border border-hairline px-3 py-1.5 items-center justify-center active:opacity-75"
           >
-            <Text style={styles.plusBtnText}>＋</Text>
-          </TouchableOpacity>
+            <AppText className="text-xs font-inter-medium text-ink">Today</AppText>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setShowCreateModal(true)}
+            hitSlop={8}
+            className="min-h-touch min-w-touch rounded-full bg-brand items-center justify-center active:opacity-80"
+          >
+            <Plus size={18} color={TOKENS.surface} />
+          </Pressable>
         </View>
       </View>
 
-      {/* Sub-View Tabs: Month (#1/#2) | Schedule (#5) | Year (#4) */}
-      <View style={styles.subViewTabs}>
+      {/* Sub-View Tabs: Calendar | Schedule | Full Year */}
+      <View className="flex-row gap-2 px-5 pb-3">
         {(
           [
             { key: 'MONTH', label: 'Calendar' },
             { key: 'SCHEDULE', label: 'Schedule' },
             { key: 'YEAR', label: 'Full Year' },
           ] as const
-        ).map((tab) => (
-          <TouchableOpacity
-            key={tab.key}
-            onPress={() => setSubView(tab.key)}
-            style={[styles.subTab, subView === tab.key && styles.subTabActive]}
-          >
-            <Text
-              style={[styles.subTabText, subView === tab.key && styles.subTabTextActive]}
+        ).map((tab) => {
+          const active = subView === tab.key;
+          return (
+            <Pressable
+              key={tab.key}
+              onPress={() => setSubView(tab.key)}
+              className={cn(
+                'flex-1 min-h-touch rounded-xl border items-center justify-center active:opacity-80',
+                active
+                  ? 'bg-brand border-brand'
+                  : 'bg-surface border-hairline',
+              )}
             >
-              {tab.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
+              <AppText
+                className={cn(
+                  'text-sm font-inter-medium',
+                  active ? 'text-white' : 'text-ink',
+                )}
+              >
+                {tab.label}
+              </AppText>
+            </Pressable>
+          );
+        })}
       </View>
 
       {/* Main View Body */}
@@ -439,54 +475,62 @@ export const CalendarScreen: React.FC<Props> = ({
       ) : (
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.monthScrollContent}
+          contentContainerClassName="px-5 pb-8 gap-4"
         >
-          {/* Calendar Card (Mumineen Calendar + Collapsible Week Strip #1 & #2) */}
-          <View style={styles.calendarCard}>
+          {/* Calendar Card */}
+          <View className="rounded-xl bg-surface border border-hairline p-4 gap-3">
             {/* Month Stepper Header */}
-            <View style={styles.monthNavRow}>
-              <TouchableOpacity
+            <View className="flex-row items-center justify-between">
+              <Pressable
                 onPress={() => handleStepMonth(-1)}
-                style={styles.monthArrowBtn}
+                hitSlop={8}
+                className="min-h-touch min-w-touch rounded-lg bg-canvas border border-hairline items-center justify-center active:opacity-75"
               >
-                <Text style={styles.monthArrowText}>‹</Text>
-              </TouchableOpacity>
+                <ChevronLeft size={18} color={TOKENS.ink} />
+              </Pressable>
 
-              <TouchableOpacity
-                activeOpacity={0.75}
+              <Pressable
                 onPress={() => toggleCollapse()}
-                style={styles.monthCenterTitles}
+                className="flex-1 items-center px-2 active:opacity-75"
               >
-                <Text style={styles.monthPrimaryTitle}>{currentMonthHeader.primary}</Text>
-                <Text style={styles.monthSecondaryTitle}>
+                <AppText className="text-base font-inter-semibold text-ink">
+                  {currentMonthHeader.primary}
+                </AppText>
+                <AppText className="text-xs text-muted">
                   {currentMonthHeader.secondary}
-                </Text>
-              </TouchableOpacity>
+                </AppText>
+              </Pressable>
 
-              <TouchableOpacity
+              <Pressable
                 onPress={() => handleStepMonth(1)}
-                style={styles.monthArrowBtn}
+                hitSlop={8}
+                className="min-h-touch min-w-touch rounded-lg bg-canvas border border-hairline items-center justify-center active:opacity-75"
               >
-                <Text style={styles.monthArrowText}>›</Text>
-              </TouchableOpacity>
+                <ChevronRight size={18} color={TOKENS.ink} />
+              </Pressable>
             </View>
 
             {/* Weekday Header */}
-            <View style={styles.weekdaysHeader}>
+            <View className="flex-row">
               {WEEKDAY_NAMES_SHORT.map((dayName) => (
-                <Text key={dayName} style={styles.weekdayHeaderCell}>
+                <AppText
+                  key={dayName}
+                  className="flex-1 text-center text-xs font-inter-medium text-muted"
+                >
                   {dayName}
-                </Text>
+                </AppText>
               ))}
             </View>
 
             {/* Month Grid OR Shrunk 7-Day Week Row */}
-            <View style={styles.cellsGrid}>
+            <View className="flex-row flex-wrap">
               {visibleCells.map((cell) => {
                 const isSelected = cell.isoDate === selectedIsoDate;
                 const cellEvents = eventsByDate[cell.isoDate] || [];
                 const hasMiqaat = cellEvents.some((e) => e.isSystemMiqaat);
-                const personalDots = cellEvents.filter((e) => !e.isSystemMiqaat).slice(0, 3);
+                const personalDots = cellEvents
+                  .filter((e) => !e.isSystemMiqaat)
+                  .slice(0, 3);
 
                 const primaryLabel =
                   calendarMode === 'MISRI'
@@ -503,89 +547,89 @@ export const CalendarScreen: React.FC<Props> = ({
                       : `${cell.misri.arabicDay}`;
 
                 return (
-                  <TouchableOpacity
+                  <Pressable
                     key={cell.isoDate}
-                    activeOpacity={0.75}
                     onPress={() => handlePressDayCell(cell)}
-                    style={[
-                      styles.dayCell,
-                      !cell.isCurrentMonth && !isWeekCollapsed && styles.dayCellMuted,
-                      cell.isToday && !isSelected && styles.dayCellToday,
-                      isSelected && styles.dayCellSelected,
-                    ]}
+                    style={{ width: '14.285%' }}
+                    className={cn(
+                      'py-2 px-1 items-center rounded-lg gap-0.5 active:opacity-75',
+                      !cell.isCurrentMonth && !isWeekCollapsed && 'opacity-40',
+                      cell.isToday && !isSelected && 'bg-slate-100',
+                      isSelected && 'bg-brand',
+                    )}
                   >
-                    <View style={styles.dayTopRow}>
-                      {/* Mumineen-style golden circle badge when day has a Bohra Miqaat */}
+                    <View className="flex-row items-center gap-0.5">
                       {hasMiqaat ? (
                         <View
-                          style={[
-                            styles.miqaatRing,
-                            isSelected && styles.miqaatRingOnSelected,
-                          ]}
+                          className={cn(
+                            'w-1.5 h-1.5 rounded-full',
+                            isSelected ? 'bg-white' : 'bg-cobalt',
+                          )}
                         />
-                      ) : (
-                        <View style={styles.miqaatRingSpacer} />
-                      )}
+                      ) : null}
 
-                      <Text
-                        style={[
-                          styles.primaryDayText,
-                          !cell.isCurrentMonth && !isWeekCollapsed && styles.mutedText,
-                          cell.isToday && !isSelected && styles.todayPrimaryText,
-                          isSelected && styles.selectedPrimaryText,
-                        ]}
+                      <AppText
+                        className={cn(
+                          'text-sm font-inter-semibold tabular-nums',
+                          isSelected
+                            ? 'text-white'
+                            : cell.isToday
+                              ? 'text-cobalt'
+                              : 'text-ink',
+                        )}
                       >
                         {primaryLabel}
-                      </Text>
+                      </AppText>
                     </View>
 
-                    <Text
+                    <AppText
                       numberOfLines={1}
-                      style={[
-                        styles.secondaryDayText,
-                        isSelected && styles.selectedSecondaryText,
-                      ]}
+                      className={cn(
+                        'text-xs tabular-nums',
+                        isSelected ? 'text-slate-200' : 'text-muted',
+                      )}
                     >
                       {secondaryLabel}
-                    </Text>
+                    </AppText>
 
-                    {/* Personal Event Dots */}
-                    <View style={styles.dotsRow}>
+                    <View className="flex-row gap-0.5 h-1.5 items-center">
                       {personalDots.map((pe) => (
                         <View
                           key={pe.id}
-                          style={[
-                            styles.eventDot,
-                            {
-                              backgroundColor: isSelected
-                                ? '#ffffff'
-                                : pe.colorHex || '#2563eb',
-                            },
-                          ]}
+                          className={cn(
+                            'w-1 h-1 rounded-full',
+                            isSelected ? 'bg-white' : 'bg-slate-500',
+                          )}
                         />
                       ))}
                     </View>
-                  </TouchableOpacity>
+                  </Pressable>
                 );
               })}
             </View>
 
-            {/* Shrink / Expand Handle Bar (Reference #2) */}
-            <TouchableOpacity
-              activeOpacity={0.7}
+            {/* Shrink / Expand Handle Bar */}
+            <Pressable
               onPress={() => toggleCollapse()}
-              style={styles.collapseHandleBar}
+              className="items-center pt-1 gap-1 active:opacity-75"
             >
-              <View style={styles.grabberPill} />
-              <Text style={styles.collapseHintText}>
-                {isWeekCollapsed
-                  ? '▼ Show Full Month Grid'
-                  : '▲ Tap selected date or here to shrink for events'}
-              </Text>
-            </TouchableOpacity>
+              <View className="w-10 h-1 rounded-full bg-hairline" />
+              <View className="flex-row items-center gap-1">
+                {isWeekCollapsed ? (
+                  <ChevronDown size={14} color={TOKENS.muted} />
+                ) : (
+                  <ChevronUp size={14} color={TOKENS.muted} />
+                )}
+                <AppText className="text-xs text-muted">
+                  {isWeekCollapsed
+                    ? 'Show Full Month Grid'
+                    : 'Tap to shrink for events'}
+                </AppText>
+              </View>
+            </Pressable>
           </View>
 
-          {/* Horizontal Namaaz Times Scroll Bar (Reference #6) */}
+          {/* Horizontal Namaaz Times Scroll Bar */}
           <SalatHorizontalBar
             slots={salatSchedule.slots}
             completedNames={completedSalatsByDate[selectedIsoDate] || {}}
@@ -593,39 +637,43 @@ export const CalendarScreen: React.FC<Props> = ({
           />
 
           {/* Selected Date Summary + Events Header */}
-          <View style={styles.dayAgendaHeader}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.dayAgendaTitle}>
+          <View className="flex-row items-center justify-between gap-3">
+            <View className="flex-1">
+              <AppText className="text-lg font-inter-semibold tracking-tight text-ink tabular-nums">
                 {selectedMisri.day} {selectedMisri.monthName} {selectedMisri.year}H
-              </Text>
-              <Text style={styles.dayAgendaSub}>
+              </AppText>
+              <AppText className="text-sm text-muted tabular-nums">
                 {selectedGreg.day}{' '}
                 {GREGORIAN_MONTHS[selectedGreg.month - 1]?.name} {selectedGreg.year} ·{' '}
                 {isSyncedWithApi ? 'Synced with DB' : 'Offline Misri Engine'}
-              </Text>
+              </AppText>
             </View>
 
-            <TouchableOpacity
+            <Pressable
               onPress={() => setShowCreateModal(true)}
-              style={styles.inlineAddBtn}
+              className="min-h-touch rounded-full bg-brand px-3.5 py-2 flex-row items-center gap-1.5 active:opacity-80"
             >
-              <Text style={styles.inlineAddBtnText}>+ Add Event</Text>
-            </TouchableOpacity>
+              <Plus size={16} color={TOKENS.surface} />
+              <AppText className="text-xs font-inter-medium text-white">
+                Add Event
+              </AppText>
+            </Pressable>
           </View>
 
-          {/* Events Cards for Selected Date (Reference #1 & #2 tinted cards) */}
+          {/* Events Cards for Selected Date */}
           {selectedDayEvents.length === 0 ? (
-            <View style={styles.noEventsCard}>
-              <Text style={styles.noEventsEmoji}>🌙</Text>
-              <Text style={styles.noEventsTitle}>No events on this day</Text>
-              <Text style={styles.noEventsSub}>
+            <View className="rounded-xl bg-surface border border-hairline p-5 items-center gap-2">
+              <Moon size={ICON_SIZE} color={TOKENS.muted} />
+              <AppText className="text-base font-inter-medium text-ink">
+                No events on this day
+              </AppText>
+              <AppText className="text-sm text-muted text-center">
                 Add a Waras, Birthday, Anniversary, or Darees — tracked automatically on
                 Misri & Gregorian calendars.
-              </Text>
+              </AppText>
             </View>
           ) : (
             selectedDayEvents.map((ev) => {
-              const theme = CARD_THEMES[ev.tag] || CARD_THEMES[CalendarEventTag.CUSTOM];
               const hasRichMiqaatDetails = Boolean(
                 ev.isSystemMiqaat &&
                   (ev.description ||
@@ -634,86 +682,92 @@ export const CalendarScreen: React.FC<Props> = ({
                     ev.linkedZiyaratSlug),
               );
               return (
-                <TouchableOpacity
+                <Pressable
                   key={ev.id}
-                  activeOpacity={ev.isSystemMiqaat ? 0.85 : 1}
                   onPress={() => {
                     if (ev.isSystemMiqaat) {
                       setSelectedMiqaatDetail(ev);
                     }
                   }}
-                  style={[
-                    styles.eventCard,
-                    { backgroundColor: theme.bg, borderColor: theme.border },
-                  ]}
+                  className="rounded-xl bg-surface border border-hairline p-4 gap-2 active:opacity-85"
                 >
-                  <View style={styles.eventCardTop}>
-                    <View style={[styles.tagBadge, { backgroundColor: theme.pillBg }]}>
-                      <Text style={[styles.tagBadgeText, { color: theme.pillText }]}>
-                        {ev.isSystemMiqaat ? '★ DAWAT MIQAAT' : ev.tag}
-                      </Text>
+                  <View className="flex-row items-center justify-between gap-2">
+                    <View
+                      className={cn(
+                        'flex-row items-center gap-1 rounded-full px-2.5 py-1',
+                        ev.isSystemMiqaat ? 'bg-emerald-50' : 'bg-slate-100',
+                      )}
+                    >
+                      {ev.isSystemMiqaat && <Star size={12} color="#065F46" />}
+                      <AppText
+                        className={cn(
+                          'text-xs font-inter-medium',
+                          ev.isSystemMiqaat ? 'text-emerald-800' : 'text-slate-700',
+                        )}
+                      >
+                        {ev.isSystemMiqaat ? 'Dawat Miqaat' : ev.tag}
+                      </AppText>
                     </View>
 
-                    <View style={styles.eventRightActions}>
-                      <View style={styles.timePill}>
-                        <Text style={styles.timePillText}>
-                          {ev.isAllDay
-                            ? 'All Day'
-                            : `${ev.startTime || ''}${ev.endTime ? ` – ${ev.endTime}` : ''}`}
-                        </Text>
-                      </View>
+                    <View className="flex-row items-center gap-2">
+                      <AppText className="text-xs font-inter-medium text-muted tabular-nums">
+                        {ev.isAllDay
+                          ? 'All Day'
+                          : `${ev.startTime || ''}${ev.endTime ? ` – ${ev.endTime}` : ''}`}
+                      </AppText>
                       {!ev.isSystemMiqaat && (
-                        <TouchableOpacity
+                        <Pressable
                           onPress={() => handleDeleteEvent(ev.id)}
-                          style={styles.deleteBtn}
+                          hitSlop={8}
+                          className="min-h-touch min-w-touch items-center justify-center rounded-full active:opacity-75"
                         >
-                          <Text style={styles.deleteBtnText}>✕</Text>
-                        </TouchableOpacity>
+                          <X size={16} color={TOKENS.muted} />
+                        </Pressable>
                       )}
                     </View>
                   </View>
 
-                  <Text style={styles.eventCardTitle}>{ev.title}</Text>
+                  <AppText className="text-base font-inter-medium text-ink">
+                    {ev.title}
+                  </AppText>
 
                   {ev.subtitle || ev.location ? (
-                    <Text style={styles.eventCardSub}>
-                      📍 {ev.location || ev.subtitle}
-                    </Text>
+                    <View className="flex-row items-center gap-1.5">
+                      <MapPin size={14} color={TOKENS.muted} />
+                      <AppText className="text-sm text-muted flex-1">
+                        {ev.location || ev.subtitle}
+                      </AppText>
+                    </View>
                   ) : null}
 
                   {ev.description ? (
-                    <Text style={styles.eventCardNotes} numberOfLines={2}>
+                    <AppText className="text-sm text-muted" numberOfLines={2}>
                       {ev.description}
-                    </Text>
+                    </AppText>
                   ) : null}
 
                   {ev.recommendedAmal ? (
-                    <Text
-                      style={[
-                        styles.eventCardNotes,
-                        { color: '#1b4d3e', fontWeight: '700', marginTop: 4 },
-                      ]}
+                    <AppText
+                      className="text-sm font-inter-medium text-ink"
                       numberOfLines={2}
                     >
-                      📿 Amal: {ev.recommendedAmal}
-                    </Text>
+                      Amal: {ev.recommendedAmal}
+                    </AppText>
                   ) : null}
 
-                  {ev.notes ? <Text style={styles.eventCardNotes}>{ev.notes}</Text> : null}
+                  {ev.notes ? (
+                    <AppText className="text-sm text-muted">{ev.notes}</AppText>
+                  ) : null}
 
                   {hasRichMiqaatDetails && (
-                    <Text
-                      style={{
-                        fontSize: 11.5,
-                        fontWeight: '800',
-                        color: '#b45309',
-                        marginTop: 6,
-                      }}
-                    >
-                      Tap for full Miqaat details & Amal ›
-                    </Text>
+                    <View className="flex-row items-center gap-1 pt-1">
+                      <AppText className="text-xs font-inter-medium text-ink">
+                        Tap for full Miqaat details & Amal
+                      </AppText>
+                      <ChevronRight size={14} color={TOKENS.muted} />
+                    </View>
                   )}
-                </TouchableOpacity>
+                </Pressable>
               );
             })
           )}
@@ -727,162 +781,88 @@ export const CalendarScreen: React.FC<Props> = ({
         animationType="slide"
         onRequestClose={() => setSelectedMiqaatDetail(null)}
       >
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: 'rgba(15,23,42,0.45)',
-            justifyContent: 'flex-end',
-          }}
-        >
-          <View
-            style={{
-              backgroundColor: '#ffffff',
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
-              padding: 22,
-              maxHeight: '80%',
-            }}
-          >
+        <View className="flex-1 bg-ink/40 justify-end">
+          <View className="bg-surface rounded-t-3xl p-5 max-h-[80%]">
             {selectedMiqaatDetail && (
               <ScrollView showsVerticalScrollIndicator={false}>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: 10,
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 11,
-                      fontWeight: '900',
-                      color: '#b45309',
-                      letterSpacing: 0.6,
-                    }}
-                  >
-                    ★ DAWAT MIQAAT · {selectedMiqaatDetail.hijriFormatted}
-                  </Text>
-                  <TouchableOpacity
+                <View className="flex-row items-center justify-between mb-3">
+                  <View className="flex-row items-center gap-1.5">
+                    <Star size={14} color="#065F46" />
+                    <AppText className="text-xs font-inter-medium uppercase tracking-wider text-emerald-800">
+                      Dawat Miqaat · {selectedMiqaatDetail.hijriFormatted}
+                    </AppText>
+                  </View>
+                  <Pressable
                     onPress={() => setSelectedMiqaatDetail(null)}
-                    style={{
-                      paddingHorizontal: 10,
-                      paddingVertical: 5,
-                      borderRadius: 999,
-                      backgroundColor: '#f3f4f6',
-                    }}
+                    hitSlop={8}
+                    className="min-h-touch min-w-touch rounded-full bg-canvas border border-hairline items-center justify-center"
                   >
-                    <Text style={{ fontWeight: '800', color: '#111827' }}>✕</Text>
-                  </TouchableOpacity>
+                    <X size={18} color={TOKENS.ink} />
+                  </Pressable>
                 </View>
 
-                <Text
-                  style={{
-                    fontSize: 20,
-                    fontWeight: '900',
-                    color: '#1b4d3e',
-                    marginBottom: 4,
-                  }}
-                >
+                <AppText className="text-xl font-inter-semibold text-ink mb-1">
                   {selectedMiqaatDetail.title}
-                </Text>
+                </AppText>
 
                 {selectedMiqaatDetail.subtitle ? (
-                  <Text style={{ fontSize: 13.5, color: '#4b5563', marginBottom: 14 }}>
+                  <AppText className="text-sm text-muted mb-4">
                     {selectedMiqaatDetail.subtitle}
-                  </Text>
+                  </AppText>
                 ) : null}
 
                 {selectedMiqaatDetail.description ? (
-                  <View
-                    style={{
-                      backgroundColor: '#f8fafc',
-                      borderRadius: 14,
-                      padding: 14,
-                      marginBottom: 12,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        fontWeight: '800',
-                        color: '#64748b',
-                        marginBottom: 4,
-                      }}
-                    >
-                      SIGNIFICANCE & CONTEXT
-                    </Text>
-                    <Text style={{ fontSize: 13.5, color: '#1f2937', lineHeight: 20 }}>
+                  <View className="rounded-xl bg-canvas border border-hairline p-4 mb-3 gap-1">
+                    <AppText className="text-xs font-inter-medium uppercase tracking-wider text-muted">
+                      Significance & Context
+                    </AppText>
+                    <AppText className="text-sm text-ink leading-relaxed">
                       {selectedMiqaatDetail.description}
-                    </Text>
+                    </AppText>
                   </View>
                 ) : null}
 
                 {selectedMiqaatDetail.recommendedAmal ? (
-                  <View
-                    style={{
-                      backgroundColor: '#f0fdf4',
-                      borderWidth: 1,
-                      borderColor: '#bbf7d0',
-                      borderRadius: 14,
-                      padding: 14,
-                      marginBottom: 14,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        fontWeight: '800',
-                        color: '#166534',
-                        marginBottom: 4,
-                      }}
-                    >
-                      📿 RECOMMENDED AMAL & WAZAIF
-                    </Text>
-                    <Text style={{ fontSize: 13.5, color: '#14532d', lineHeight: 20 }}>
+                  <View className="rounded-xl bg-emerald-50 border border-hairline p-4 mb-4 gap-1">
+                    <AppText className="text-xs font-inter-medium uppercase tracking-wider text-emerald-800">
+                      Recommended Amal & Wazaif
+                    </AppText>
+                    <AppText className="text-sm text-emerald-900 leading-relaxed">
                       {selectedMiqaatDetail.recommendedAmal}
-                    </Text>
+                    </AppText>
                   </View>
                 ) : null}
 
-                <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+                <View className="flex-row gap-3 flex-wrap">
                   {selectedMiqaatDetail.linkedTasbeehId && onOpenLinkedTasbeeh && (
-                    <TouchableOpacity
+                    <Pressable
                       onPress={() => {
                         const tId = selectedMiqaatDetail.linkedTasbeehId!;
                         setSelectedMiqaatDetail(null);
                         onOpenLinkedTasbeeh(tId);
                       }}
-                      style={{
-                        backgroundColor: '#1b4d3e',
-                        paddingHorizontal: 16,
-                        paddingVertical: 11,
-                        borderRadius: 12,
-                      }}
+                      className="min-h-touch rounded-xl bg-brand px-4 py-2.5 flex-row items-center gap-1.5 active:opacity-80"
                     >
-                      <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 13 }}>
-                        📿 Open Linked Tasbeeh ›
-                      </Text>
-                    </TouchableOpacity>
+                      <AppText className="text-sm font-inter-medium text-white">
+                        Open Linked Tasbeeh
+                      </AppText>
+                      <ChevronRight size={16} color={TOKENS.surface} />
+                    </Pressable>
                   )}
 
                   {selectedMiqaatDetail.linkedZiyaratSlug && onOpenZiyaratTab && (
-                    <TouchableOpacity
+                    <Pressable
                       onPress={() => {
                         setSelectedMiqaatDetail(null);
                         onOpenZiyaratTab();
                       }}
-                      style={{
-                        backgroundColor: '#fef3c7',
-                        paddingHorizontal: 16,
-                        paddingVertical: 11,
-                        borderRadius: 12,
-                      }}
+                      className="min-h-touch rounded-xl bg-canvas border border-hairline px-4 py-2.5 flex-row items-center gap-1.5 active:opacity-80"
                     >
-                      <Text style={{ color: '#92400e', fontWeight: '800', fontSize: 13 }}>
-                        🕌 View Shrine in Ziyarat ›
-                      </Text>
-                    </TouchableOpacity>
+                      <AppText className="text-sm font-inter-medium text-ink">
+                        View Shrine in Ziyarat
+                      </AppText>
+                      <ChevronRight size={16} color={TOKENS.ink} />
+                    </Pressable>
                   )}
                 </View>
               </ScrollView>
@@ -891,7 +871,7 @@ export const CalendarScreen: React.FC<Props> = ({
         </View>
       </Modal>
 
-      {/* Create Event Modal Sheet (Reference #3) */}
+      {/* Create Event Modal Sheet */}
       <CreateEventModal
         visible={showCreateModal}
         selectedIsoDate={selectedIsoDate}
@@ -902,399 +882,3 @@ export const CalendarScreen: React.FC<Props> = ({
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: 14,
-    paddingTop: 12,
-  },
-  topControlsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  modeTogglePill: {
-    flexDirection: 'row',
-    backgroundColor: '#e5e7eb',
-    borderRadius: 999,
-    padding: 3,
-  },
-  modeSegment: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-  },
-  modeSegmentActive: {
-    backgroundColor: '#1b4d3e',
-  },
-  modeSegmentText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#4b5563',
-  },
-  modeSegmentTextActive: {
-    color: '#ffffff',
-  },
-  rightQuickActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  invitesBtn: {
-    backgroundColor: '#1b4d3e',
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 999,
-  },
-  invitesBtnText: {
-    color: '#ffffff',
-    fontSize: 11.5,
-    fontWeight: '800',
-  },
-  todayBtn: {
-    backgroundColor: '#2563eb',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-  },
-  todayBtnText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  plusBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#f4a261',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderBottomWidth: 2,
-    borderBottomColor: '#b45309',
-  },
-  plusBtnText: {
-    color: '#1b4d3e',
-    fontSize: 18,
-    fontWeight: '900',
-    lineHeight: 20,
-  },
-  subViewTabs: {
-    flexDirection: 'row',
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    padding: 4,
-    borderWidth: 1.5,
-    borderColor: '#e5e7eb',
-    marginBottom: 12,
-  },
-  subTab: {
-    flex: 1,
-    paddingVertical: 7,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  subTabActive: {
-    backgroundColor: '#d8f3dc',
-  },
-  subTabText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#6b7280',
-  },
-  subTabTextActive: {
-    color: '#1b4d3e',
-    fontWeight: '900',
-  },
-  monthScrollContent: {
-    paddingBottom: 95,
-  },
-  calendarCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 20,
-    paddingHorizontal: 10,
-    paddingTop: 12,
-    paddingBottom: 8,
-    borderWidth: 2,
-    borderColor: '#e5e7eb',
-    marginBottom: 12,
-  },
-  monthNavRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    marginBottom: 10,
-  },
-  monthArrowBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: '#f3f4f6',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  monthArrowText: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#1b4d3e',
-    lineHeight: 24,
-  },
-  monthCenterTitles: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  monthPrimaryTitle: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#1b4d3e',
-  },
-  monthSecondaryTitle: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#2d6a4f',
-    marginTop: 1,
-  },
-  weekdaysHeader: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-    borderBottomColor: '#f3f4f6',
-    paddingBottom: 6,
-    marginBottom: 4,
-  },
-  weekdayHeaderCell: {
-    width: '14.285%',
-    textAlign: 'center',
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#6b7280',
-  },
-  cellsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  dayCell: {
-    width: '14.285%',
-    minHeight: 52,
-    borderRadius: 12,
-    paddingVertical: 4,
-    paddingHorizontal: 3,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginVertical: 1,
-  },
-  dayCellMuted: {
-    opacity: 0.35,
-  },
-  dayCellToday: {
-    backgroundColor: '#dcfce7',
-    borderWidth: 1.5,
-    borderColor: '#2d6a4f',
-  },
-  dayCellSelected: {
-    backgroundColor: '#2563eb',
-    shadowColor: '#2563eb',
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  dayTopRow: {
-    width: '100%',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 2,
-  },
-  miqaatRing: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    borderWidth: 2,
-    borderColor: '#f59e0b',
-    backgroundColor: '#fef3c7',
-  },
-  miqaatRingOnSelected: {
-    borderColor: '#fde68a',
-    backgroundColor: '#f59e0b',
-  },
-  miqaatRingSpacer: {
-    width: 8,
-    height: 8,
-  },
-  primaryDayText: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#111827',
-  },
-  mutedText: {
-    color: '#9ca3af',
-  },
-  todayPrimaryText: {
-    color: '#1b4d3e',
-    fontWeight: '900',
-  },
-  selectedPrimaryText: {
-    color: '#ffffff',
-    fontWeight: '900',
-  },
-  secondaryDayText: {
-    fontSize: 9.5,
-    fontWeight: '600',
-    color: '#6b7280',
-  },
-  selectedSecondaryText: {
-    color: '#dbeafe',
-  },
-  dotsRow: {
-    flexDirection: 'row',
-    gap: 3,
-    height: 5,
-    alignItems: 'center',
-  },
-  eventDot: {
-    width: 4.5,
-    height: 4.5,
-    borderRadius: 3,
-  },
-  collapseHandleBar: {
-    alignItems: 'center',
-    paddingTop: 6,
-    paddingBottom: 2,
-    borderTopWidth: 1,
-    borderTopColor: '#f3f4f6',
-    marginTop: 4,
-  },
-  grabberPill: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#d1d5db',
-    marginBottom: 3,
-  },
-  collapseHintText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#9ca3af',
-  },
-  dayAgendaHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-    paddingHorizontal: 2,
-  },
-  dayAgendaTitle: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#1b4d3e',
-  },
-  dayAgendaSub: {
-    fontSize: 11.5,
-    color: '#6b7280',
-    fontWeight: '600',
-    marginTop: 1,
-  },
-  inlineAddBtn: {
-    backgroundColor: '#d8f3dc',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-  },
-  inlineAddBtnText: {
-    color: '#1b4d3e',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  eventCard: {
-    borderRadius: 18,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 2,
-  },
-  eventCardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  tagBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  tagBadgeText: {
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.4,
-  },
-  eventRightActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  timePill: {
-    backgroundColor: 'rgba(255,255,255,0.8)',
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  timePillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#374151',
-  },
-  deleteBtn: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(0,0,0,0.06)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  deleteBtnText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#6b7280',
-  },
-  eventCardTitle: {
-    fontSize: 15.5,
-    fontWeight: '900',
-    color: '#111827',
-  },
-  eventCardSub: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: '#4b5563',
-    marginTop: 4,
-  },
-  eventCardNotes: {
-    fontSize: 12,
-    color: '#6b7280',
-    marginTop: 4,
-    lineHeight: 17,
-  },
-  noEventsCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 18,
-    padding: 22,
-    borderWidth: 2,
-    borderColor: '#e5e7eb',
-    alignItems: 'center',
-  },
-  noEventsEmoji: {
-    fontSize: 26,
-    marginBottom: 6,
-  },
-  noEventsTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#1b4d3e',
-  },
-  noEventsSub: {
-    fontSize: 12,
-    color: '#6b7280',
-    textAlign: 'center',
-    marginTop: 4,
-    lineHeight: 17,
-  },
-});
