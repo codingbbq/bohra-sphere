@@ -1,5 +1,6 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import {
   buildGregorianMonthGrid,
   buildMisriMonthGrid,
@@ -8,6 +9,9 @@ import {
   SYSTEM_MIQAATS,
   toArabicIndic,
 } from '@bohra-sphere/shared-types';
+import { AppText } from '../ui/AppText';
+import { cn } from '../ui/cn';
+import { TOKENS } from '../../theme/tokens';
 
 interface Props {
   calendarMode: 'MISRI' | 'GREGORIAN';
@@ -40,31 +44,44 @@ export const YearOverviewGrid: React.FC<Props> = ({
         }));
 
   return (
-    <View style={styles.container}>
+    <View className="flex-1 px-5">
       {/* Year Stepper */}
-      <View style={styles.yearBar}>
-        <TouchableOpacity style={styles.stepBtn} onPress={() => onChangeYear(-1)}>
-          <Text style={styles.stepBtnText}>‹</Text>
-        </TouchableOpacity>
+      <View className="flex-row items-center justify-between rounded-xl bg-surface border border-hairline px-3 py-2.5 mb-4">
+        <Pressable
+          onPress={() => onChangeYear(-1)}
+          hitSlop={8}
+          className="min-h-touch min-w-touch rounded-lg bg-canvas border border-hairline items-center justify-center active:opacity-75"
+        >
+          <ChevronLeft size={18} color={TOKENS.ink} />
+        </Pressable>
 
-        <View style={styles.yearTitleWrap}>
-          <Text style={styles.yearTitle}>
+        <View className="items-center">
+          <AppText className="text-lg font-inter-semibold text-ink tabular-nums">
             {calendarMode === 'MISRI'
               ? `${displayYear}H  ·  ${toArabicIndic(displayYear)}هـ`
               : `${displayYear}`}
-          </Text>
-          <Text style={styles.yearSubtitle}>
-            {calendarMode === 'MISRI' ? 'Fatemi / Misri Annual Overview' : 'Gregorian Annual Overview'}
-          </Text>
+          </AppText>
+          <AppText className="text-xs text-muted">
+            {calendarMode === 'MISRI'
+              ? 'Fatemi / Misri Annual Overview'
+              : 'Gregorian Annual Overview'}
+          </AppText>
         </View>
 
-        <TouchableOpacity style={styles.stepBtn} onPress={() => onChangeYear(1)}>
-          <Text style={styles.stepBtnText}>›</Text>
-        </TouchableOpacity>
+        <Pressable
+          onPress={() => onChangeYear(1)}
+          hitSlop={8}
+          className="min-h-touch min-w-touch rounded-lg bg-canvas border border-hairline items-center justify-center active:opacity-75"
+        >
+          <ChevronRight size={18} color={TOKENS.ink} />
+        </Pressable>
       </View>
 
-      {/* 2-Column 12-Month Grid (Reference #4) */}
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.grid}>
+      {/* 2-Column 12-Month Grid */}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerClassName="flex-row flex-wrap justify-between gap-y-3 pb-8"
+      >
         {months.map((m) => {
           const cells =
             calendarMode === 'MISRI'
@@ -72,35 +89,46 @@ export const YearOverviewGrid: React.FC<Props> = ({
               : buildGregorianMonthGrid(displayYear, m.number, todayIso);
 
           return (
-            <TouchableOpacity
+            <Pressable
               key={m.number}
-              activeOpacity={0.8}
-              style={styles.monthCard}
               onPress={() => onSelectMonth(m.number)}
+              style={{ width: '48.5%' }}
+              className="rounded-xl bg-surface border border-hairline p-3 gap-2 active:opacity-85"
             >
-              <View style={styles.monthHeaderRow}>
-                <Text style={styles.monthName} numberOfLines={1}>
+              <View className="flex-row items-center justify-between gap-1">
+                <AppText
+                  className="text-sm font-inter-semibold text-ink flex-1"
+                  numberOfLines={1}
+                >
                   {m.title}
-                </Text>
+                </AppText>
                 {m.subtitle ? (
-                  <Text style={styles.monthArabic} numberOfLines={1}>
+                  <AppText
+                    className="font-kanz text-sm text-muted"
+                    numberOfLines={1}
+                  >
                     {m.subtitle}
-                  </Text>
+                  </AppText>
                 ) : null}
               </View>
 
-              <View style={styles.weekdayRow}>
+              <View className="flex-row">
                 {MINI_WEEKDAYS.map((w, idx) => (
-                  <Text key={idx} style={styles.weekdayLetter}>
+                  <AppText
+                    key={idx}
+                    className="flex-1 text-center text-xs font-inter-medium text-muted"
+                  >
                     {w}
-                  </Text>
+                  </AppText>
                 ))}
               </View>
 
-              <View style={styles.daysWrap}>
+              <View className="flex-row flex-wrap">
                 {cells.map((cell, idx) => {
-                  const dayNum =
-                    calendarMode === 'MISRI' ? cell.misri.day : cell.gregorian.day;
+                  const dayLabel =
+                    calendarMode === 'MISRI'
+                      ? cell.misri.arabicDay
+                      : String(cell.gregorian.day);
                   const hasMajorMiqaat =
                     cell.isCurrentMonth &&
                     SYSTEM_MIQAATS.some(
@@ -113,157 +141,38 @@ export const YearOverviewGrid: React.FC<Props> = ({
                   return (
                     <View
                       key={`${cell.isoDate}-${idx}`}
-                      style={[
-                        styles.miniDayCell,
-                        cell.isToday && cell.isCurrentMonth && styles.miniDayToday,
-                        !cell.isToday && hasMajorMiqaat && styles.miniDayMiqaat,
-                      ]}
+                      style={{ width: '14.285%' }}
+                      className={cn(
+                        'py-0.5 items-center justify-center rounded',
+                        cell.isToday && cell.isCurrentMonth && 'bg-brand',
+                        !cell.isToday && hasMajorMiqaat && 'bg-emerald-50',
+                      )}
                     >
                       {cell.isCurrentMonth ? (
-                        <Text
-                          style={[
-                            styles.miniDayText,
-                            cell.isToday && styles.miniDayTextToday,
-                            !cell.isToday && hasMajorMiqaat && styles.miniDayTextMiqaat,
-                          ]}
+                        <AppText
+                          className={cn(
+                            'text-xs tabular-nums',
+                            calendarMode === 'MISRI' && 'font-kanz',
+                            cell.isToday
+                              ? 'text-white font-inter-semibold'
+                              : hasMajorMiqaat
+                                ? 'text-emerald-800 font-inter-semibold'
+                                : 'text-ink',
+                          )}
                         >
-                          {dayNum}
-                        </Text>
+                          {dayLabel}
+                        </AppText>
                       ) : (
-                        <Text style={styles.miniDayEmpty}> </Text>
+                        <AppText className="text-xs"> </AppText>
                       )}
                     </View>
                   );
                 })}
               </View>
-            </TouchableOpacity>
+            </Pressable>
           );
         })}
       </ScrollView>
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  yearBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderWidth: 2,
-    borderColor: '#e5e7eb',
-    marginBottom: 12,
-  },
-  stepBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#f0faf4',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepBtnText: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#1b4d3e',
-    lineHeight: 24,
-  },
-  yearTitleWrap: {
-    alignItems: 'center',
-  },
-  yearTitle: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: '#1b4d3e',
-  },
-  yearSubtitle: {
-    fontSize: 11,
-    color: '#6b7280',
-    fontWeight: '600',
-    marginTop: 1,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    paddingBottom: 90,
-  },
-  monthCard: {
-    width: '48.5%',
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 10,
-    marginBottom: 12,
-    borderWidth: 2,
-    borderColor: '#e5e7eb',
-  },
-  monthHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  monthName: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#1b4d3e',
-    flexShrink: 1,
-  },
-  monthArabic: {
-    fontSize: 10,
-    color: '#2d6a4f',
-    fontWeight: '700',
-  },
-  weekdayRow: {
-    flexDirection: 'row',
-    marginBottom: 4,
-  },
-  weekdayLetter: {
-    width: '14.28%',
-    textAlign: 'center',
-    fontSize: 8.5,
-    fontWeight: '800',
-    color: '#9ca3af',
-  },
-  daysWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  miniDayCell: {
-    width: '14.28%',
-    aspectRatio: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 99,
-  },
-  miniDayToday: {
-    backgroundColor: '#2563eb',
-  },
-  miniDayMiqaat: {
-    borderWidth: 1,
-    borderColor: '#f4a261',
-    backgroundColor: '#fffbeb',
-  },
-  miniDayText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#374151',
-  },
-  miniDayTextToday: {
-    color: '#ffffff',
-    fontWeight: '900',
-  },
-  miniDayTextMiqaat: {
-    color: '#b45309',
-    fontWeight: '800',
-  },
-  miniDayEmpty: {
-    fontSize: 8,
-  },
-});

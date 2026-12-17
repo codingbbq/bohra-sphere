@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Calendar as CalendarIcon, ChevronRight, Plus } from 'lucide-react-native';
 import {
   CalendarEventItem,
   GREGORIAN_MONTHS,
@@ -8,6 +9,9 @@ import {
   parseIsoDate,
   WEEKDAY_NAMES_SHORT,
 } from '@bohra-sphere/shared-types';
+import { AppText } from '../ui/AppText';
+import { cn } from '../ui/cn';
+import { ICON_SIZE, TOKENS } from '../../theme/tokens';
 
 interface Props {
   events: CalendarEventItem[];
@@ -103,97 +107,122 @@ export const ScheduleAgendaView: React.FC<Props> = ({
   }, [events, filter, calendarMode]);
 
   return (
-    <View style={styles.container}>
-      {/* Top Bar matching Reference #5 ("Schedule" + "Add Event") */}
-      <View style={styles.topHeader}>
-        <Text style={styles.scheduleLabel}>Upcoming Schedule</Text>
-        <TouchableOpacity onPress={onAddEvent}>
-          <Text style={styles.addEventLink}>+ Add Event</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Filter Chips */}
-      <View style={styles.filterRow}>
+    <View className="flex-1 px-5">
+      {/* Compact Single-Row Filter Chips */}
+      <View className="flex-row gap-2 mb-3">
         {(
           [
-            { key: 'ALL', label: 'All Events' },
-            { key: 'MIQAAT', label: 'Miqaats & Urus' },
-            { key: 'PERSONAL', label: 'Waras & Personal' },
+            { key: 'ALL', label: 'All' },
+            { key: 'MIQAAT', label: 'Miqaats' },
+            { key: 'PERSONAL', label: 'Personal' },
           ] as const
-        ).map((f) => (
-          <TouchableOpacity
-            key={f.key}
-            onPress={() => setFilter(f.key)}
-            style={[styles.filterChip, filter === f.key && styles.filterChipActive]}
-          >
-            <Text
-              style={[styles.filterChipText, filter === f.key && styles.filterChipTextActive]}
+        ).map((f) => {
+          const active = filter === f.key;
+          return (
+            <Pressable
+              key={f.key}
+              onPress={() => setFilter(f.key)}
+              className={cn(
+                'flex-1 rounded-full py-2 border items-center justify-center active:opacity-80',
+                active
+                  ? 'bg-brand border-brand'
+                  : 'bg-surface border-hairline',
+              )}
             >
-              {f.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
+              <AppText
+                className={cn(
+                  'text-xs font-inter-medium',
+                  active ? 'text-white' : 'text-ink',
+                )}
+              >
+                {f.label}
+              </AppText>
+            </Pressable>
+          );
+        })}
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerClassName="gap-4 pb-8"
+      >
         {groupedSections.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>No upcoming events in this filter</Text>
-            <Text style={styles.emptySubtitle}>
-              Tap "+ Add Event" to add a family Waras, Birthday, Anniversary, or Darees.
-            </Text>
+          <View className="rounded-xl bg-surface border border-hairline p-5 items-center gap-2">
+            <CalendarIcon size={ICON_SIZE} color={TOKENS.muted} />
+            <AppText className="text-base font-inter-medium text-ink">
+              No upcoming events in this filter
+            </AppText>
+            <AppText className="text-sm text-muted text-center">
+              Tap "Add Event" to add a family Waras, Birthday, Anniversary, or Darees.
+            </AppText>
           </View>
         ) : (
           groupedSections.map((section) => (
-            <View key={section.headerTitle} style={styles.monthSection}>
-              <Text style={styles.monthHeading}>{section.headerTitle}</Text>
+            <View key={section.headerTitle} className="gap-3">
+              <AppText className="text-xs font-inter-medium uppercase tracking-wider text-muted">
+                {section.headerTitle}
+              </AppText>
 
               {section.days.map((dayGroup) => (
-                <TouchableOpacity
+                <Pressable
                   key={dayGroup.isoDate}
-                  activeOpacity={0.75}
                   onPress={() => onSelectDateFromSchedule(dayGroup.isoDate)}
-                  style={styles.dayRow}
+                  className="flex-row gap-3 active:opacity-85"
                 >
-                  {/* Bold Typographic Date Column (Reference #5) */}
-                  <View style={styles.dateColumn}>
-                    <Text style={styles.bigDateNumber}>{dayGroup.primaryDayNum}</Text>
-                    <Text style={styles.weekdayBadge}>{dayGroup.weekdayShort}</Text>
-                    <Text style={styles.subDateLabel}>{dayGroup.secondarySub}</Text>
+                  {/* Typographic Date Column */}
+                  <View className="w-14 items-center pt-1">
+                    <AppText className="text-2xl font-inter-semibold text-ink tabular-nums">
+                      {dayGroup.primaryDayNum}
+                    </AppText>
+                    <AppText className="text-xs font-inter-medium text-muted uppercase">
+                      {dayGroup.weekdayShort}
+                    </AppText>
+                    <AppText className="text-xs text-muted tabular-nums">
+                      {dayGroup.secondarySub}
+                    </AppText>
                   </View>
 
                   {/* Right Events Stack */}
-                  <View style={styles.eventsColumn}>
+                  <View className="flex-1 gap-2">
                     {dayGroup.items.map((item) => (
-                      <View key={item.id} style={styles.eventLineCard}>
-                        <View style={styles.eventDotTitleRow}>
+                      <View
+                        key={item.id}
+                        className="rounded-xl bg-surface border border-hairline p-3.5 gap-1.5"
+                      >
+                        <View className="flex-row items-center gap-1.5">
                           <View
-                            style={[styles.dot, { backgroundColor: item.colorHex || '#2d6a4f' }]}
+                            className={cn(
+                              'w-2 h-2 rounded-full',
+                              item.isSystemMiqaat ? 'bg-emerald-700' : 'bg-cobalt',
+                            )}
                           />
-                          <Text style={styles.eventCategory}>
+                          <AppText className="text-xs font-inter-medium uppercase tracking-wider text-muted">
                             {item.isSystemMiqaat ? 'Dawat Miqaat' : item.tag}
-                          </Text>
+                          </AppText>
                         </View>
 
-                        <View style={styles.eventMainRow}>
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.eventTimeOrTitle} numberOfLines={2}>
+                        <View className="flex-row items-center justify-between gap-2">
+                          <View className="flex-1">
+                            <AppText
+                              className="text-base font-inter-medium text-ink"
+                              numberOfLines={2}
+                            >
                               {item.title}
-                            </Text>
-                            <Text style={styles.eventSubText} numberOfLines={1}>
+                            </AppText>
+                            <AppText className="text-sm text-muted mt-0.5" numberOfLines={1}>
                               {item.isAllDay
                                 ? item.subtitle || item.hijriFormatted
                                 : `${item.startTime || ''}${item.endTime ? ` – ${item.endTime}` : ''}${
                                     item.location ? ` · ${item.location}` : ''
                                   }`}
-                            </Text>
+                            </AppText>
                           </View>
-                          <Text style={styles.chevron}>›</Text>
+                          <ChevronRight size={18} color={TOKENS.muted} />
                         </View>
                       </View>
                     ))}
                   </View>
-                </TouchableOpacity>
+                </Pressable>
               ))}
             </View>
           ))
@@ -202,166 +231,3 @@ export const ScheduleAgendaView: React.FC<Props> = ({
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  topHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  scheduleLabel: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#111827',
-  },
-  addEventLink: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#dc2626',
-  },
-  filterRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 14,
-  },
-  filterChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: '#ffffff',
-    borderWidth: 1.5,
-    borderColor: '#e5e7eb',
-  },
-  filterChipActive: {
-    backgroundColor: '#1b4d3e',
-    borderColor: '#1b4d3e',
-  },
-  filterChipText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#4b5563',
-  },
-  filterChipTextActive: {
-    color: '#ffffff',
-  },
-  scroll: {
-    paddingBottom: 95,
-  },
-  monthSection: {
-    marginBottom: 18,
-  },
-  monthHeading: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#9ca3af',
-    marginBottom: 10,
-    letterSpacing: -0.3,
-  },
-  dayRow: {
-    flexDirection: 'row',
-    backgroundColor: '#ffffff',
-    borderRadius: 18,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 2,
-    borderColor: '#e5e7eb',
-  },
-  dateColumn: {
-    width: 66,
-    borderRightWidth: 1.5,
-    borderRightColor: '#f3f4f6',
-    paddingRight: 10,
-    marginRight: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bigDateNumber: {
-    fontSize: 30,
-    fontWeight: '900',
-    color: '#111827',
-    lineHeight: 34,
-  },
-  weekdayBadge: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#1b4d3e',
-    letterSpacing: 1,
-    marginTop: 2,
-  },
-  subDateLabel: {
-    fontSize: 10,
-    color: '#9ca3af',
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  eventsColumn: {
-    flex: 1,
-    gap: 10,
-    justifyContent: 'center',
-  },
-  eventLineCard: {
-    paddingVertical: 2,
-  },
-  eventDotTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 2,
-  },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  eventCategory: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    color: '#6b7280',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  eventMainRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  eventTimeOrTitle: {
-    fontSize: 14.5,
-    fontWeight: '800',
-    color: '#111827',
-  },
-  eventSubText: {
-    fontSize: 12,
-    color: '#6b7280',
-    marginTop: 2,
-  },
-  chevron: {
-    fontSize: 20,
-    color: '#9ca3af',
-    fontWeight: '700',
-    paddingLeft: 8,
-  },
-  emptyCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 18,
-    padding: 24,
-    borderWidth: 2,
-    borderColor: '#e5e7eb',
-    alignItems: 'center',
-  },
-  emptyTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#1b4d3e',
-  },
-  emptySubtitle: {
-    fontSize: 12.5,
-    color: '#6b7280',
-    textAlign: 'center',
-    marginTop: 6,
-  },
-});

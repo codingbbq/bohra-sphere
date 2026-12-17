@@ -341,18 +341,18 @@ export const CalendarScreen: React.FC<Props> = ({
 
   return (
     <View className="flex-1 bg-canvas">
-      {/* Top Action Bar: Misri/Gregorian Switcher + Today + Add Event */}
-      <View className="flex-row items-center justify-between px-5 pt-3 pb-2 gap-2">
-        <View className="flex-row rounded-full bg-surface border border-hairline p-1">
+      {/* Row 1: Compact Misri/Greg Toggle + Contextual Today + Add */}
+      <View className="flex-row items-center justify-between px-5 pt-2.5 pb-2 gap-2">
+        <View className="flex-row rounded-full bg-surface border border-hairline p-0.5">
           <Pressable
             onPress={() => setCalendarMode('MISRI')}
             className={cn(
-              'flex-row items-center gap-1.5 rounded-full px-3 py-1.5',
+              'flex-row items-center gap-1 rounded-full px-3 py-1.5',
               calendarMode === 'MISRI' && 'bg-brand',
             )}
           >
             <Moon
-              size={14}
+              size={13}
               color={calendarMode === 'MISRI' ? TOKENS.surface : TOKENS.muted}
             />
             <AppText
@@ -367,12 +367,12 @@ export const CalendarScreen: React.FC<Props> = ({
           <Pressable
             onPress={() => setCalendarMode('GREGORIAN')}
             className={cn(
-              'flex-row items-center gap-1.5 rounded-full px-3 py-1.5',
+              'flex-row items-center gap-1 rounded-full px-3 py-1.5',
               calendarMode === 'GREGORIAN' && 'bg-brand',
             )}
           >
             <CalendarIcon
-              size={14}
+              size={13}
               color={calendarMode === 'GREGORIAN' ? TOKENS.surface : TOKENS.muted}
             />
             <AppText
@@ -381,32 +381,21 @@ export const CalendarScreen: React.FC<Props> = ({
                 calendarMode === 'GREGORIAN' ? 'text-white' : 'text-ink',
               )}
             >
-              Gregorian
+              Greg
             </AppText>
           </Pressable>
         </View>
 
         <View className="flex-row items-center gap-2">
-          {onOpenEventsHub && (
+          {subView === 'MONTH' && (
             <Pressable
-              onPress={() => onOpenEventsHub(selectedIsoDate)}
+              onPress={handleJumpToday}
               hitSlop={8}
-              className="min-h-touch flex-row items-center gap-1.5 rounded-full bg-surface border border-hairline px-3 py-1.5 active:opacity-75"
+              className="min-h-touch rounded-full bg-surface border border-hairline px-3 py-1.5 items-center justify-center active:opacity-75"
             >
-              <Mail size={14} color={TOKENS.muted} />
-              <AppText className="text-xs font-inter-medium text-ink">
-                Invites
-              </AppText>
+              <AppText className="text-xs font-inter-medium text-ink">Today</AppText>
             </Pressable>
           )}
-
-          <Pressable
-            onPress={handleJumpToday}
-            hitSlop={8}
-            className="min-h-touch rounded-full bg-surface border border-hairline px-3 py-1.5 items-center justify-center active:opacity-75"
-          >
-            <AppText className="text-xs font-inter-medium text-ink">Today</AppText>
-          </Pressable>
 
           <Pressable
             onPress={() => setShowCreateModal(true)}
@@ -418,38 +407,38 @@ export const CalendarScreen: React.FC<Props> = ({
         </View>
       </View>
 
-      {/* Sub-View Tabs: Calendar | Schedule | Full Year */}
-      <View className="flex-row gap-2 px-5 pb-3">
-        {(
-          [
-            { key: 'MONTH', label: 'Calendar' },
-            { key: 'SCHEDULE', label: 'Schedule' },
-            { key: 'YEAR', label: 'Full Year' },
-          ] as const
-        ).map((tab) => {
-          const active = subView === tab.key;
-          return (
-            <Pressable
-              key={tab.key}
-              onPress={() => setSubView(tab.key)}
-              className={cn(
-                'flex-1 min-h-touch rounded-xl border items-center justify-center active:opacity-80',
-                active
-                  ? 'bg-brand border-brand'
-                  : 'bg-surface border-hairline',
-              )}
-            >
-              <AppText
+      {/* Row 2: Unified Compact Segmented Control (Calendar | Schedule | Year) */}
+      <View className="px-5 pb-2.5">
+        <View className="flex-row rounded-xl bg-surface border border-hairline p-1 gap-1">
+          {(
+            [
+              { key: 'MONTH', label: 'Calendar' },
+              { key: 'SCHEDULE', label: 'Schedule' },
+              { key: 'YEAR', label: 'Year' },
+            ] as const
+          ).map((tab) => {
+            const active = subView === tab.key;
+            return (
+              <Pressable
+                key={tab.key}
+                onPress={() => setSubView(tab.key)}
                 className={cn(
-                  'text-sm font-inter-medium',
-                  active ? 'text-white' : 'text-ink',
+                  'flex-1 rounded-lg py-2 items-center justify-center active:opacity-80',
+                  active && 'bg-brand',
                 )}
               >
-                {tab.label}
-              </AppText>
-            </Pressable>
-          );
-        })}
+                <AppText
+                  className={cn(
+                    'text-xs font-inter-medium',
+                    active ? 'text-white' : 'text-muted',
+                  )}
+                >
+                  {tab.label}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
       {/* Main View Body */}
