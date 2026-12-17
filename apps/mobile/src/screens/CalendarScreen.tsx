@@ -47,7 +47,7 @@ import {
   deleteEventRequest,
   fetchEventsForRange,
 } from '../api/calendarApi';
-import { CreateEventModal } from '../components/calendar/CreateEventModal';
+import { CreateCalendarEventScreen } from './CreateCalendarEventScreen';
 import { SalatHorizontalBar } from '../components/calendar/SalatHorizontalBar';
 import { ScheduleAgendaView } from '../components/calendar/ScheduleAgendaView';
 import { YearOverviewGrid } from '../components/calendar/YearOverviewGrid';
@@ -339,6 +339,16 @@ export const CalendarScreen: React.FC<Props> = ({
     selectedMisri,
   ]);
 
+  if (showCreateModal) {
+    return (
+      <CreateCalendarEventScreen
+        selectedIsoDate={selectedIsoDate}
+        onBack={() => setShowCreateModal(false)}
+        onSubmit={handleCreateEvent}
+      />
+    );
+  }
+
   return (
     <View className="flex-1 bg-canvas">
       {/* Row 1: Compact Misri/Greg Toggle + Contextual Today + Add */}
@@ -418,7 +428,17 @@ export const CalendarScreen: React.FC<Props> = ({
             ] as const
           ).map((tab) => {
             const active = subView === tab.key;
-            return (
+            if (showCreateModal) {
+    return (
+      <CreateCalendarEventScreen
+        selectedIsoDate={selectedIsoDate}
+        onBack={() => setShowCreateModal(false)}
+        onSubmit={handleCreateEvent}
+      />
+    );
+  }
+
+  return (
               <Pressable
                 key={tab.key}
                 onPress={() => setSubView(tab.key)}
@@ -535,7 +555,17 @@ export const CalendarScreen: React.FC<Props> = ({
                       ? `١ ${cell.misri.monthShortName}`
                       : `${cell.misri.arabicDay}`;
 
-                return (
+                if (showCreateModal) {
+    return (
+      <CreateCalendarEventScreen
+        selectedIsoDate={selectedIsoDate}
+        onBack={() => setShowCreateModal(false)}
+        onSubmit={handleCreateEvent}
+      />
+    );
+  }
+
+  return (
                   <Pressable
                     key={cell.isoDate}
                     onPress={() => handlePressDayCell(cell)}
@@ -670,7 +700,17 @@ export const CalendarScreen: React.FC<Props> = ({
                     ev.linkedTasbeehId ||
                     ev.linkedZiyaratSlug),
               );
-              return (
+              if (showCreateModal) {
+    return (
+      <CreateCalendarEventScreen
+        selectedIsoDate={selectedIsoDate}
+        onBack={() => setShowCreateModal(false)}
+        onSubmit={handleCreateEvent}
+      />
+    );
+  }
+
+  return (
                 <Pressable
                   key={ev.id}
                   onPress={() => {
@@ -860,13 +900,6 @@ export const CalendarScreen: React.FC<Props> = ({
         </View>
       </Modal>
 
-      {/* Create Event Modal Sheet */}
-      <CreateEventModal
-        visible={showCreateModal}
-        selectedIsoDate={selectedIsoDate}
-        onClose={() => setShowCreateModal(false)}
-        onSubmit={handleCreateEvent}
-      />
     </View>
   );
 };

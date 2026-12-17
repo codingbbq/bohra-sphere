@@ -75,7 +75,6 @@ import { HabitDetailModal } from './src/components/habits/HabitDetailModal';
 import { NewHabitModal } from './src/components/habits/NewHabitModal';
 import {
   STARTER_TASBEEH_PRESETS,
-  TasbeehCounterModal,
   TasbeehPreset,
 } from './src/components/home/TasbeehCounterModal';
 import { AppText } from './src/components/ui/AppText';
@@ -90,6 +89,7 @@ import { EventPickContactsScreen } from './src/screens/EventPickContactsScreen';
 import { EventsListScreen } from './src/screens/EventsListScreen';
 import { HabitsScreen } from './src/screens/HabitsScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { TasbeehCounterScreen } from './src/screens/TasbeehCounterScreen';
 import { TasbeehLibraryScreen } from './src/screens/TasbeehLibraryScreen';
 import { ZiyaratLogVisitScreen } from './src/screens/ZiyaratLogVisitScreen';
 import { ZiyaratScreen } from './src/screens/ZiyaratScreen';
@@ -105,6 +105,7 @@ type AppRoute =
   | { name: PrimaryTab }
   | { name: 'habits' }
   | { name: 'tasbeeh' }
+  | { name: 'tasbeeh-counter' }
   | { name: 'account' }
   | { name: 'event-create'; defaultIsoDate?: string; origin: PrimaryTab }
   | { name: 'event-detail'; eventId: string }
@@ -145,7 +146,6 @@ function AppContent(): React.JSX.Element {
     STARTER_TASBEEH_PRESETS[0],
   );
   const [tasbeehCount, setTasbeehCount] = useState(340);
-  const [showTasbeehWindow, setShowTasbeehWindow] = useState(false);
 
   // Admin Portal Config, Feature Flags & Qaiyaam Sharif state
   const [adminProfile, setAdminProfile] = useState<AdminUserProfile | null>(null);
@@ -549,7 +549,7 @@ function AppContent(): React.JSX.Element {
               if (featureFlags.modules.tasbeeh?.visible !== false) {
                 setRoute({ name: 'tasbeeh' });
               } else {
-                setShowTasbeehWindow(true);
+                setRoute({ name: 'tasbeeh-counter' });
               }
             }}
             onOpenCalendarTab={() => {
@@ -581,7 +581,7 @@ function AppContent(): React.JSX.Element {
                 setActiveTasbeeh(found);
                 setTasbeehCount(0);
               }
-              setShowTasbeehWindow(true);
+              setRoute({ name: 'tasbeeh-counter' });
             }}
             onOpenZiyaratTab={() => {
               if (featureFlags.modules.ziyarat?.visible !== false) {
@@ -777,13 +777,29 @@ function AppContent(): React.JSX.Element {
             activeTasbeeh={activeTasbeeh}
             tasbeehCount={tasbeehCount}
             streakDays={streakDays}
-            onOpenCounter={() => setShowTasbeehWindow(true)}
+            onOpenCounter={() => setRoute({ name: 'tasbeeh-counter' })}
             onSelectPreset={(preset) => {
               setActiveTasbeeh(preset);
               setTasbeehCount(0);
-              setShowTasbeehWindow(true);
+              setRoute({ name: 'tasbeeh-counter' });
             }}
             onBack={() => setRoute({ name: 'home' })}
+          />
+        ) : null}
+
+        {route.name === 'tasbeeh-counter' ? (
+          <TasbeehCounterScreen
+            onBack={() => setRoute({ name: 'tasbeeh' })}
+            activeTasbeeh={activeTasbeeh}
+            presets={tasbeehPresets}
+            onSelectTasbeeh={(preset) => {
+              setActiveTasbeeh(preset);
+              setTasbeehCount(0);
+            }}
+            currentCount={tasbeehCount}
+            onTapCount={handleTapTasbeeh}
+            onResetCount={() => setTasbeehCount(0)}
+            streakDays={streakDays}
           />
         ) : null}
 
@@ -828,21 +844,6 @@ function AppContent(): React.JSX.Element {
         onClose={() => setSelectedHabitIdForInsights(null)}
         onUpdateDateCount={handleUpdateHabitDateCount}
         onDeleteHabit={handleDeleteHabit}
-      />
-
-      <TasbeehCounterModal
-        visible={showTasbeehWindow}
-        onClose={() => setShowTasbeehWindow(false)}
-        activeTasbeeh={activeTasbeeh}
-        presets={tasbeehPresets}
-        onSelectTasbeeh={(preset) => {
-          setActiveTasbeeh(preset);
-          setTasbeehCount(0);
-        }}
-        currentCount={tasbeehCount}
-        onTapCount={handleTapTasbeeh}
-        onResetCount={() => setTasbeehCount(0)}
-        streakDays={streakDays}
       />
 
       {/* Persistent 4-Tab Bottom Navigation Bar (Visible on Top-Level Pages Only) */}
