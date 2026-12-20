@@ -72,7 +72,7 @@ import {
   getInitialOfflineZiyaratVisits,
 } from './src/api/ziyaratApi';
 import { HabitDetailModal } from './src/components/habits/HabitDetailModal';
-import { NewHabitModal } from './src/components/habits/NewHabitModal';
+import { NewHabitScreen } from './src/screens/NewHabitScreen';
 import {
   STARTER_TASBEEH_PRESETS,
   TasbeehPreset,
@@ -104,6 +104,7 @@ type PrimaryTab = 'home' | 'calendar' | 'events' | 'ziyarat';
 type AppRoute =
   | { name: PrimaryTab }
   | { name: 'habits' }
+  | { name: 'new-habit' }
   | { name: 'tasbeeh' }
   | { name: 'tasbeeh-counter' }
   | { name: 'account' }
@@ -169,7 +170,6 @@ function AppContent(): React.JSX.Element {
   // Habits state
   const [habits, setHabits] = useState<HabitItem[]>(() => getInitialOfflineHabits());
   const [habitsSynced, setHabitsSynced] = useState(false);
-  const [showNewHabitModal, setShowNewHabitModal] = useState(false);
   const [selectedHabitIdForInsights, setSelectedHabitIdForInsights] = useState<
     string | null
   >(null);
@@ -538,7 +538,7 @@ function AppContent(): React.JSX.Element {
             onUpdateHabitTodayCount={(habitId, nextCount) =>
               handleUpdateHabitDateCount(habitId, todayIso, nextCount)
             }
-            onOpenNewHabitModal={() => setShowNewHabitModal(true)}
+            onOpenNewHabitModal={() => setRoute({ name: 'new-habit' })}
             onOpenHabitsTrackerTab={() => {
               if (featureFlags.modules.habits?.visible !== false) {
                 setRoute({ name: 'habits' });
@@ -758,7 +758,7 @@ function AppContent(): React.JSX.Element {
               <HabitsScreen
                 habits={habits}
                 isSyncedWithApi={habitsSynced}
-                onOpenNewHabit={() => setShowNewHabitModal(true)}
+                onOpenNewHabit={() => setRoute({ name: 'new-habit' })}
                 onSelectHabitForInsights={(habit) =>
                   setSelectedHabitIdForInsights(habit.id)
                 }
@@ -803,6 +803,13 @@ function AppContent(): React.JSX.Element {
           />
         ) : null}
 
+        {route.name === 'new-habit' ? (
+          <NewHabitScreen
+            onBack={() => setRoute({ name: 'habits' })}
+            onSave={handleCreateHabit}
+          />
+        ) : null}
+
         {route.name === 'account' ? (
           <AccountScreen
             noorPoints={noorPoints}
@@ -832,12 +839,6 @@ function AppContent(): React.JSX.Element {
       </View>
 
       {/* Remaining Scoped Modals (Habits & Distraction-Free Tasbeeh Counter) */}
-      <NewHabitModal
-        visible={showNewHabitModal}
-        onClose={() => setShowNewHabitModal(false)}
-        onSave={handleCreateHabit}
-      />
-
       <HabitDetailModal
         visible={!!activeInsightHabit}
         habit={activeInsightHabit}
