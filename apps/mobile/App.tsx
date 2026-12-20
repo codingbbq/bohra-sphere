@@ -71,7 +71,7 @@ import {
   fetchZiyaratVisitsRequest,
   getInitialOfflineZiyaratVisits,
 } from './src/api/ziyaratApi';
-import { HabitDetailModal } from './src/components/habits/HabitDetailModal';
+import { HabitDetailScreen } from './src/screens/HabitDetailScreen';
 import { NewHabitScreen } from './src/screens/NewHabitScreen';
 import {
   STARTER_TASBEEH_PRESETS,
@@ -105,6 +105,7 @@ type AppRoute =
   | { name: PrimaryTab }
   | { name: 'habits' }
   | { name: 'new-habit' }
+  | { name: 'habit-detail' }
   | { name: 'tasbeeh' }
   | { name: 'tasbeeh-counter' }
   | { name: 'account' }
@@ -544,7 +545,10 @@ function AppContent(): React.JSX.Element {
                 setRoute({ name: 'habits' });
               }
             }}
-            onOpenHabitInsights={(habit) => setSelectedHabitIdForInsights(habit.id)}
+            onOpenHabitInsights={(habit) => {
+              setSelectedHabitIdForInsights(habit.id);
+              setRoute({ name: 'habit-detail' });
+            }}
             onOpenTasbeehWindow={() => {
               if (featureFlags.modules.tasbeeh?.visible !== false) {
                 setRoute({ name: 'tasbeeh' });
@@ -759,9 +763,10 @@ function AppContent(): React.JSX.Element {
                 habits={habits}
                 isSyncedWithApi={habitsSynced}
                 onOpenNewHabit={() => setRoute({ name: 'new-habit' })}
-                onSelectHabitForInsights={(habit) =>
-                  setSelectedHabitIdForInsights(habit.id)
-                }
+                onSelectHabitForInsights={(habit) => {
+                  setSelectedHabitIdForInsights(habit.id);
+                  setRoute({ name: 'habit-detail' });
+                }}
                 onUpdateTodayCount={(habitId, nextCount) =>
                   handleUpdateHabitDateCount(habitId, todayIso, nextCount)
                 }
@@ -810,6 +815,18 @@ function AppContent(): React.JSX.Element {
           />
         ) : null}
 
+        {route.name === 'habit-detail' && activeInsightHabit ? (
+          <HabitDetailScreen
+            habit={activeInsightHabit}
+            onBack={() => {
+              setSelectedHabitIdForInsights(null);
+              setRoute({ name: 'habits' });
+            }}
+            onUpdateDateCount={handleUpdateHabitDateCount}
+            onDeleteHabit={handleDeleteHabit}
+          />
+        ) : null}
+
         {route.name === 'account' ? (
           <AccountScreen
             noorPoints={noorPoints}
@@ -839,14 +856,6 @@ function AppContent(): React.JSX.Element {
       </View>
 
       {/* Remaining Scoped Modals (Habits & Distraction-Free Tasbeeh Counter) */}
-      <HabitDetailModal
-        visible={!!activeInsightHabit}
-        habit={activeInsightHabit}
-        onClose={() => setSelectedHabitIdForInsights(null)}
-        onUpdateDateCount={handleUpdateHabitDateCount}
-        onDeleteHabit={handleDeleteHabit}
-      />
-
       {/* Persistent 4-Tab Bottom Navigation Bar (Visible on Top-Level Pages Only) */}
       {showBottomTabBar ? (
         <View

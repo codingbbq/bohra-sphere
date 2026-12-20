@@ -1,13 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import {
-  Check,
-  Flame,
-  Minus,
-  Pencil,
-  Plus,
-  Trash2,
-} from 'lucide-react-native';
+import { Check, Flame, Minus, Plus } from 'lucide-react-native';
 import {
   buildHabitHeatmapColumns,
   computeHabitInsights,
@@ -29,17 +22,17 @@ interface Props {
   onDeleteHabit: (habitId: string) => void;
 }
 
+const WEEKDAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
 export const HabitsScreen: React.FC<Props> = ({
   habits,
   isSyncedWithApi,
   onOpenNewHabit,
   onSelectHabitForInsights,
   onUpdateTodayCount,
-  onDeleteHabit,
 }) => {
   const todayIso = useMemo(() => getTodayIsoDate(), []);
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | HabitCategory>('ALL');
-  const [manageMode, setManageMode] = useState(false);
 
   const visibleHabits = useMemo(() => {
     if (categoryFilter === 'ALL') return habits;
@@ -52,56 +45,28 @@ export const HabitsScreen: React.FC<Props> = ({
   }, [habits, todayIso]);
 
   return (
-    <View className="flex-1 bg-canvas px-5 pt-4">
-      {/* Top Header */}
-      <View className="flex-row items-center justify-between mb-4">
-        <View className="flex-1 pr-3">
-          <AppText className="text-2xl font-inter-semibold tracking-tight text-ink">
-            My Habits
-          </AppText>
-          <AppText className="text-sm text-muted tabular-nums mt-0.5">
-            {habits.length} Active · {completedTodayTotal} Completed Today ·{' '}
-            {isSyncedWithApi ? 'DB Synced' : 'Offline Mode'}
-          </AppText>
-        </View>
+    <View className="flex-1 bg-canvas px-5 pt-3">
+      {/* Compact Summary + Add Button */}
+      <View className="flex-row items-center justify-between mb-3">
+        <AppText className="text-sm text-muted tabular-nums">
+          {habits.length} Active · {completedTodayTotal} Completed ·{' '}
+          {isSyncedWithApi ? 'Synced' : 'Offline'}
+        </AppText>
 
-        <View className="flex-row items-center gap-2">
-          <Pressable
-            onPress={onOpenNewHabit}
-            hitSlop={8}
-            className="min-h-touch min-w-touch rounded-full bg-surface border border-hairline items-center justify-center active:opacity-75"
-          >
-            <Plus size={ICON_SIZE} color={TOKENS.ink} />
-          </Pressable>
-
-          <Pressable
-            onPress={() => setManageMode((m) => !m)}
-            hitSlop={8}
-            className={cn(
-              'min-h-touch min-w-touch rounded-full border items-center justify-center active:opacity-75',
-              manageMode
-                ? 'bg-brand border-brand'
-                : 'bg-surface border-hairline',
-            )}
-          >
-            <Pencil
-              size={18}
-              color={manageMode ? TOKENS.surface : TOKENS.muted}
-            />
-          </Pressable>
-        </View>
+        <Pressable
+          onPress={onOpenNewHabit}
+          hitSlop={8}
+          className="min-h-touch min-w-touch rounded-full bg-brand items-center justify-center active:opacity-80"
+        >
+          <Plus size={18} color={TOKENS.surface} />
+        </Pressable>
       </View>
 
       {/* Category Filter Pills */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        className="flex-grow-0 mb-4"
-        contentContainerClassName="flex-row gap-2"
-      >
+      <View className="flex-row gap-2 mb-4">
         {(
           [
-            { key: 'ALL', label: 'All Habits' },
+            { key: 'ALL', label: 'All' },
             { key: HabitCategory.AMAL, label: 'Deeni & Amal' },
             { key: HabitCategory.HEALTH, label: 'Health & Daily' },
           ] as const
@@ -112,7 +77,7 @@ export const HabitsScreen: React.FC<Props> = ({
               key={f.key}
               onPress={() => setCategoryFilter(f.key)}
               className={cn(
-                'min-h-touch rounded-full px-3.5 py-1.5 border items-center justify-center active:opacity-80',
+                'flex-1 rounded-full py-2 border items-center justify-center active:opacity-80',
                 active
                   ? 'bg-brand border-brand'
                   : 'bg-surface border-hairline',
@@ -120,7 +85,7 @@ export const HabitsScreen: React.FC<Props> = ({
             >
               <AppText
                 className={cn(
-                  'text-sm font-inter-medium',
+                  'text-xs font-inter-medium',
                   active ? 'text-white' : 'text-ink',
                 )}
               >
@@ -129,16 +94,17 @@ export const HabitsScreen: React.FC<Props> = ({
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
 
-      {/* Habit Heatmap Cards List */}
+      {/* Habit Cards List */}
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerClassName="gap-4 pb-8"
+        contentContainerClassName="gap-3 pb-8"
       >
         {visibleHabits.map((habit) => {
           const stats = computeHabitInsights(habit, todayIso);
-          const heatmapCols = buildHabitHeatmapColumns(habit, 18, todayIso);
+          const heatmapCols = buildHabitHeatmapColumns(habit, 1, todayIso);
+          const currentWeek = heatmapCols[heatmapCols.length - 1] ?? [];
           const target = Math.max(1, habit.targetCount || 1);
 
           return (
@@ -147,7 +113,7 @@ export const HabitsScreen: React.FC<Props> = ({
               onPress={() => onSelectHabitForInsights(habit)}
               className="rounded-xl bg-surface border border-hairline p-4 gap-3 active:opacity-90"
             >
-              {/* Card Top Row: Title/Sub on left, Stepper or Checkbox on right */}
+              {/* Card Top Row */}
               <View className="flex-row items-center justify-between gap-3">
                 <View className="flex-1">
                   <View className="flex-row items-center gap-2">
@@ -171,18 +137,7 @@ export const HabitsScreen: React.FC<Props> = ({
                   </AppText>
                 </View>
 
-                {manageMode ? (
-                  <Pressable
-                    onPress={() => onDeleteHabit(habit.id)}
-                    hitSlop={8}
-                    className="min-h-touch px-3 rounded-lg bg-slate-100 border border-hairline flex-row items-center gap-1.5 active:opacity-75"
-                  >
-                    <Trash2 size={16} color={TOKENS.ink} />
-                    <AppText className="text-xs font-inter-medium text-ink">
-                      Delete
-                    </AppText>
-                  </Pressable>
-                ) : target > 1 ? (
+                {target > 1 ? (
                   <View className="flex-row items-center gap-2">
                     <Pressable
                       onPress={() => {
@@ -239,35 +194,35 @@ export const HabitsScreen: React.FC<Props> = ({
                 )}
               </View>
 
-              {/* 7-Row x 18-Week Contribution Heatmap */}
-              <View className="flex-row justify-between pt-1">
-                {heatmapCols.map((col, wIdx) => (
-                  <View key={wIdx} className="flex-col gap-1">
-                    {col.map((cell) => {
-                      const intensityClass =
-                        cell.intensity === 4
-                          ? 'bg-brand'
-                          : cell.intensity === 3
-                            ? 'bg-slate-600'
-                            : cell.intensity === 2
-                              ? 'bg-slate-400'
-                              : cell.intensity === 1
-                                ? 'bg-slate-200'
-                                : 'bg-canvas border border-hairline';
+              {/* Single-Row 7-Day Weekly Strip */}
+              <View className="flex-row justify-between gap-1.5 pt-1">
+                {currentWeek.map((cell, idx) => {
+                  const intensityClass =
+                    cell.intensity === 4
+                      ? 'bg-brand'
+                      : cell.intensity === 3
+                        ? 'bg-slate-600'
+                        : cell.intensity === 2
+                          ? 'bg-slate-400'
+                          : cell.intensity === 1
+                            ? 'bg-slate-200'
+                            : 'bg-canvas border border-hairline';
 
-                      return (
-                        <View
-                          key={cell.isoDate}
-                          className={cn(
-                            'w-2.5 h-2.5 rounded-sm',
-                            intensityClass,
-                            cell.isFuture && 'opacity-25',
-                          )}
-                        />
-                      );
-                    })}
-                  </View>
-                ))}
+                  return (
+                    <View key={cell.isoDate} className="flex-1 items-center gap-1">
+                      <AppText className="text-xs text-muted">
+                        {WEEKDAY_LABELS[idx] ?? ''}
+                      </AppText>
+                      <View
+                        className={cn(
+                          'w-full h-2.5 rounded-sm',
+                          intensityClass,
+                          cell.isFuture && 'opacity-25',
+                        )}
+                      />
+                    </View>
+                  );
+                })}
               </View>
             </Pressable>
           );
